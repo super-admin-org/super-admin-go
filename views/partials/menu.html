@@ -1,0 +1,17 @@
+{{/* One admin_menu item, with its children. Receives an admin.MenuItem. */}}
+<li>
+    {{if .Children}}
+        <span class="glass-menu-item w-full">
+            <i class="{{.Icon}} w-5 text-center text-base opacity-70"></i>
+            <span class="sidebar-text">{{.Title}}</span>
+        </span>
+        <ul class="ml-4 pl-3 border-l border-white/[0.08] space-y-0.5 mt-0.5">
+            {{range .Children}}{{template "admin::partials.menu" .}}{{end}}
+        </ul>
+    {{else}}
+        <a href="{{.URL}}" class="glass-menu-item">
+            <i class="{{.Icon}} w-5 text-center text-base opacity-70"></i>
+            <span class="sidebar-text">{{.Title}}</span>
+        </a>
+    {{end}}
+</li>

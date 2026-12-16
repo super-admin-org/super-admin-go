@@ -1,0 +1,36 @@
+{{/* The dark sidebar: logo, user panel, and the admin_menu tree. */}}
+<aside id="sidebar" class="glass-sidebar fixed top-0 left-0 z-50 h-full w-[260px] flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-300 glass-scrollbar overflow-y-auto">
+    <div class="flex items-center h-16 px-5 border-b border-white/[0.08] flex-shrink-0">
+        <a href="{{adminURL "/"}}" class="flex items-center gap-2 text-white no-underline">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-primary-400 to-primary-600 flex items-center justify-center text-sm font-bold shadow-glow">SA</div>
+            <span class="text-lg font-semibold sidebar-title">{{adminTitle}}</span>
+        </a>
+    </div>
+
+    {{with adminUser}}
+    <div class="px-4 py-4 border-b border-white/[0.08]">
+        <div class="flex items-center gap-3">
+            <span class="w-10 h-10 rounded-full bg-white/10 ring-2 ring-white/20 flex items-center justify-center text-white font-semibold">{{slice .Name 0 1 | upper}}</span>
+            <div>
+                <div class="text-sm font-medium text-white">{{.Name}}</div>
+                <div class="flex items-center gap-1 text-xs text-emerald-400">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                    Online
+                </div>
+            </div>
+        </div>
+    </div>
+    {{end}}
+
+    <nav class="flex-1 px-2 py-3 overflow-y-auto glass-scrollbar">
+        <ul class="space-y-0.5" id="menu">
+            {{range adminMenu}}
+                {{template "admin::partials.menu" .}}
+            {{end}}
+        </ul>
+    </nav>
+
+    <div class="px-4 py-3 border-t border-white/[0.08] text-xs text-gray-500 flex-shrink-0">
+        Super Admin v{{adminVersion}}
+    </div>
+</aside>

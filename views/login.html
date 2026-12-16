@@ -1,0 +1,65 @@
+{{/* The admin login page. Receives a map with Title. */}}
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{.Title}} | Login</title>
+    <link rel="stylesheet" href="{{vendorAsset "admin" "super-admin.css"}}">
+</head>
+<body class="h-full antialiased" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);">
+    <div class="fixed inset-0 overflow-hidden pointer-events-none">
+        <div class="absolute -top-40 -right-40 w-80 h-80 bg-white/10 rounded-full blur-3xl animate-pulse"></div>
+        <div class="absolute -bottom-40 -left-40 w-96 h-96 bg-white/10 rounded-full blur-3xl animate-pulse"></div>
+    </div>
+
+    <div class="relative z-10 flex items-center justify-center min-h-screen p-4">
+        <div class="w-full max-w-md">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white text-xl font-bold shadow-glass border border-white/30">SA</div>
+                    <h1 class="text-2xl font-bold text-white drop-shadow-lg">{{.Title}}</h1>
+                </div>
+            </div>
+
+            <div class="bg-white/20 backdrop-blur-[20px] border border-white/30 rounded-2xl shadow-glass-lg p-8 animate-fade-in">
+                <form action="{{route "admin.login.attempt"}}" method="POST" class="space-y-5">
+                    {{csrfField}}
+
+                    <div>
+                        <label for="username" class="block text-sm font-medium text-white/90 mb-1.5">Username</label>
+                        {{with error "username"}}
+                            <div class="text-red-100 text-xs mb-1.5 bg-red-500/30 rounded-lg px-3 py-1.5">{{.}}</div>
+                        {{end}}
+                        <input type="text" name="username" id="username" value="{{old "username"}}" required autofocus
+                            class="w-full px-4 py-2.5 bg-white/15 border border-white/20 rounded-xl text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-white/40 focus:bg-white/20 transition-all"
+                            placeholder="Username">
+                    </div>
+
+                    <div>
+                        <label for="password" class="block text-sm font-medium text-white/90 mb-1.5">Password</label>
+                        {{with error "password"}}
+                            <div class="text-red-100 text-xs mb-1.5 bg-red-500/30 rounded-lg px-3 py-1.5">{{.}}</div>
+                        {{end}}
+                        <input type="password" name="password" id="password" required
+                            class="w-full px-4 py-2.5 bg-white/15 border border-white/20 rounded-xl text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-white/40 focus:bg-white/20 transition-all"
+                            placeholder="Password">
+                    </div>
+
+                    <label for="remember" class="flex items-center gap-2 text-sm text-white/90 cursor-pointer">
+                        <input type="checkbox" name="remember" id="remember" value="1" {{if old "remember"}}checked{{end}}
+                            class="w-4 h-4 rounded border-white/30 bg-white/15">
+                        Remember me
+                    </label>
+
+                    <button type="submit" class="w-full py-2.5 bg-white/25 hover:bg-white/35 border border-white/30 text-white font-semibold rounded-xl shadow-glass transition-all duration-300 hover:shadow-glass-lg">
+                        Login
+                    </button>
+                </form>
+            </div>
+
+            <p class="text-center text-white/60 text-xs mt-6">Powered by Super Admin for Laravel Go</p>
+        </div>
+    </div>
+</body>
+</html>

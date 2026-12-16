@@ -1,0 +1,23 @@
+{{/* The top bar: the signed-in admin and the logout button. */}}
+<header class="glass-header sticky top-0 z-40 px-4 lg:px-6">
+    <div class="flex items-center justify-between h-16">
+        <div class="flex items-center gap-3">
+            <button id="menu-toggle" type="button" class="p-2 rounded-lg text-gray-500 hover:bg-white/50 hover:text-gray-700 transition-colors lg:hidden" aria-label="Toggle navigation"
+                onclick="document.getElementById('sidebar').classList.toggle('-translate-x-full')">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
+        </div>
+
+        {{with adminUser}}
+        <div class="flex items-center gap-3">
+            <a href="{{route "admin.setting"}}" class="hidden sm:block text-sm font-medium text-gray-700 no-underline hover:text-primary-600">{{.Name}}</a>
+            <form method="POST" action="{{route "admin.logout"}}">
+                {{csrfField}}
+                <button type="submit" class="glass-btn glass-btn-secondary text-sm">
+                    <i class="icon-sign-out-alt"></i> Log out
+                </button>
+            </form>
+        </div>
+        {{end}}
+    </div>
+</header>

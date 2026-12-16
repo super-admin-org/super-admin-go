@@ -1,0 +1,25 @@
+{{/* A resource's create or edit form. Receives an admin.formPage: Title, Slug, ID (nil when creating), Fields. */}}
+{{template "admin::layout" .}}
+
+{{define "title"}}{{.Title}} | {{adminTitle}}{{end}}
+
+{{define "content"}}
+<div class="glass-card">
+    <div class="flex items-center justify-between px-5 py-3 border-b border-gray-200/30">
+        <h3 class="text-sm font-semibold text-gray-700">{{if .ID}}Edit{{else}}New{{end}} · {{.Title}}</h3>
+        <a href="{{route (print "admin." .Slug ".index")}}" class="glass-btn glass-btn-secondary text-sm"><i class="icon-list"></i> List</a>
+    </div>
+
+    <form method="POST" action="{{if .ID}}{{route (print "admin." .Slug ".update") "id" .ID}}{{else}}{{route (print "admin." .Slug ".store")}}{{end}}" class="p-5 space-y-4">
+        {{csrfField}}
+        {{if .ID}}{{methodField "PUT"}}{{end}}
+
+        {{range .Fields}}{{template "admin::partials.field" .}}{{end}}
+
+        <div class="flex justify-end gap-2 pt-2">
+            <a href="{{route (print "admin." .Slug ".index")}}" class="glass-btn glass-btn-secondary">Cancel</a>
+            <button type="submit" class="glass-btn glass-btn-primary">Save</button>
+        </div>
+    </form>
+</div>
+{{end}}

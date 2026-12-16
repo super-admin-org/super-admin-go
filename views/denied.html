@@ -1,0 +1,12 @@
+{{/* Shown with status 403 when the admin's permissions don't allow the page. */}}
+{{template "admin::layout" .}}
+
+{{define "title"}}Permission denied | {{adminTitle}}{{end}}
+
+{{define "content"}}
+<div class="glass-card p-8 text-center">
+    <i class="icon-ban text-3xl text-red-500"></i>
+    <h1 class="text-lg font-semibold text-gray-800 mt-3">Permission denied</h1>
+    <p class="text-sm text-gray-500 mt-1">Your account doesn't have a permission for this page.</p>
+</div>
+{{end}}

@@ -1,0 +1,22 @@
+{{/* The dashboard. Receives a map with Resources, Laravel, and Go. */}}
+{{template "admin::layout" .}}
+
+{{define "title"}}Dashboard | {{adminTitle}}{{end}}
+
+{{define "content"}}
+<div class="mb-6">
+    <h1 class="text-xl font-semibold text-gray-800">Dashboard</h1>
+    <p class="text-sm text-gray-500">Laravel Go {{.Laravel}} · {{.Go}}</p>
+</div>
+
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    {{range .Resources}}
+        <a href="{{route (print "admin." .Slug ".index")}}" class="glass-card p-5 no-underline block hover:shadow-glass-lg transition-shadow">
+            <div class="text-sm text-gray-500">{{.Title}}</div>
+            <div class="text-3xl font-semibold text-gray-800 mt-1">{{.Count}}</div>
+        </a>
+    {{else}}
+        <div class="glass-card p-5 text-sm text-gray-500">No resources yet. Pass admin.NewResource to admin.New in bootstrap/app.go.</div>
+    {{end}}
+</div>
+{{end}}

@@ -1,0 +1,39 @@
+{{/* One form field with its label, help, and error. Receives an admin.formField: Name, Label, Input, Step, Value, Required, Help, Options (Value, Label). */}}
+<div class="grid grid-cols-1 md:grid-cols-6 gap-2 items-start">
+    <label for="{{.Name}}" class="md:col-span-1 text-sm font-medium text-gray-700 pt-2">{{.Label}}{{if .Required}} <span class="text-red-500">*</span>{{end}}</label>
+    <div class="md:col-span-5">
+        {{if eq .Input "textarea"}}
+            <textarea id="{{.Name}}" name="{{.Name}}" rows="5" class="glass-input w-full">{{old .Name .Value}}</textarea>
+        {{else if eq .Input "checkbox"}}
+            <input type="hidden" name="{{.Name}}" value="0">
+            <input type="checkbox" id="{{.Name}}" name="{{.Name}}" value="1"{{if checked .Name 1 .Value}} checked{{end}} class="rounded">
+        {{else if eq .Input "number"}}
+            <input type="number" step="{{.Step}}" id="{{.Name}}" name="{{.Name}}" value="{{old .Name .Value}}" class="glass-input w-full">
+        {{else if eq .Input "datetime"}}
+            <input type="datetime-local" id="{{.Name}}" name="{{.Name}}" value="{{old .Name .Value}}" class="glass-input w-full">
+        {{else if eq .Input "password"}}
+            <input type="password" id="{{.Name}}" name="{{.Name}}" autocomplete="new-password" class="glass-input w-full">
+        {{else if eq .Input "select"}}
+            <select id="{{.Name}}" name="{{.Name}}" class="glass-input w-full">
+                {{range .Options}}<option value="{{.Value}}"{{if selected $.Name .Value $.Value}} selected{{end}}>{{.Label}}</option>{{end}}
+            </select>
+        {{else if eq .Input "checkboxes"}}
+            {{/* A browser sends nothing when every box is unchecked, so after an error the submitted input alone decides. */}}
+            {{$current := .Value}}{{if errors}}{{$current = ""}}{{end}}
+            <div id="{{.Name}}" class="flex flex-wrap gap-x-5 gap-y-2 pt-2 max-h-60 overflow-y-auto">
+                {{range .Options}}
+                    <label class="flex items-center gap-2 text-sm text-gray-700">
+                        <input type="checkbox" name="{{$.Name}}[]" value="{{.Value}}"{{if checked $.Name .Value $current}} checked{{end}} class="rounded">
+                        {{.Label}}
+                    </label>
+                {{else}}
+                    <span class="text-sm text-gray-400">There are none yet.</span>
+                {{end}}
+            </div>
+        {{else}}
+            <input type="text" id="{{.Name}}" name="{{.Name}}" value="{{old .Name .Value}}" class="glass-input w-full">
+        {{end}}
+        {{with .Help}}<p class="text-xs text-gray-500 mt-1">{{.}}</p>{{end}}
+        {{with error .Name}}<p class="text-xs text-red-600 mt-1">{{.}}</p>{{end}}
+    </div>
+</div>

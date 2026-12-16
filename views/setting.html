@@ -1,0 +1,23 @@
+{{/* The signed-in admin's own name and password. Receives an admin.formPage: Title, Fields. */}}
+{{template "admin::layout" .}}
+
+{{define "title"}}{{.Title}} | {{adminTitle}}{{end}}
+
+{{define "content"}}
+<div class="glass-card">
+    <div class="px-5 py-3 border-b border-gray-200/30">
+        <h3 class="text-sm font-semibold text-gray-700">{{.Title}} · {{adminUser.Username}}</h3>
+    </div>
+
+    <form method="POST" action="{{route "admin.setting.update"}}" class="p-5 space-y-4">
+        {{csrfField}}
+        {{methodField "PUT"}}
+
+        {{range .Fields}}{{template "admin::partials.field" .}}{{end}}
+
+        <div class="flex justify-end pt-2">
+            <button type="submit" class="glass-btn glass-btn-primary">Save</button>
+        </div>
+    </form>
+</div>
+{{end}}
