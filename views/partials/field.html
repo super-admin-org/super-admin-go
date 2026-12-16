@@ -1,26 +1,59 @@
-{{/* One form field with its label, help, and error. Receives an admin.formField: Name, Label, Input, Step, Value, Required, Help, Options (Value, Label). */}}
+{{/* One form field with its label, help, and error. Receives an admin.formField: Name, Label, Input, Step, Value, Required, Help, Placeholder, Options (Value, Label), Empty, File (Name, URL), Removable, RemoveName, Cell. */}}
+{{if eq .Input "hidden"}}
+<input type="hidden" name="{{.Name}}" value="{{old .Name .Value}}">
+{{with error .Name}}<p class="text-xs text-red-600" role="alert">{{.}}</p>{{end}}
+{{else}}
 <div class="grid grid-cols-1 md:grid-cols-6 gap-2 items-start">
-    <label for="{{.Name}}" class="md:col-span-1 text-sm font-medium text-gray-700 pt-2">{{.Label}}{{if .Required}} <span class="text-red-500">*</span>{{end}}</label>
+    {{if eq .Input "display" "checkboxes" "radio"}}
+        <span id="{{.Name}}-label" class="md:col-span-1 text-sm font-medium text-gray-700 pt-2">{{.Label}}{{if .Required}} <span class="text-red-500">*</span>{{end}}</span>
+    {{else}}
+        <label for="{{.Name}}" class="md:col-span-1 text-sm font-medium text-gray-700 pt-2">{{.Label}}{{if .Required}} <span class="text-red-500">*</span>{{end}}</label>
+    {{end}}
     <div class="md:col-span-5">
         {{if eq .Input "textarea"}}
-            <textarea id="{{.Name}}" name="{{.Name}}" rows="5" class="glass-input w-full">{{old .Name .Value}}</textarea>
+            <textarea id="{{.Name}}" name="{{.Name}}" rows="5"{{with .Placeholder}} placeholder="{{.}}"{{end}} class="glass-input w-full">{{old .Name .Value}}</textarea>
         {{else if eq .Input "checkbox"}}
             <input type="hidden" name="{{.Name}}" value="0">
-            <input type="checkbox" id="{{.Name}}" name="{{.Name}}" value="1"{{if checked .Name 1 .Value}} checked{{end}} class="rounded">
+            <input type="checkbox" id="{{.Name}}" name="{{.Name}}" value="1"{{if checked .Name 1 .Value}} checked{{end}} class="rounded mt-2.5">
+        {{else if eq .Input "switch"}}
+            <div class="form-switch pt-2">
+                <input type="hidden" name="{{.Name}}" value="0">
+                <input type="checkbox" role="switch" id="{{.Name}}" name="{{.Name}}" value="1"{{if checked .Name 1 .Value}} checked{{end}} class="form-check-input">
+            </div>
         {{else if eq .Input "number"}}
-            <input type="number" step="{{.Step}}" id="{{.Name}}" name="{{.Name}}" value="{{old .Name .Value}}" class="glass-input w-full">
+            <input type="number" step="{{.Step}}" id="{{.Name}}" name="{{.Name}}" value="{{old .Name .Value}}"{{with .Placeholder}} placeholder="{{.}}"{{end}} class="glass-input w-full">
         {{else if eq .Input "datetime"}}
             <input type="datetime-local" id="{{.Name}}" name="{{.Name}}" value="{{old .Name .Value}}" class="glass-input w-full">
+        {{else if eq .Input "date"}}
+            <input type="date" id="{{.Name}}" name="{{.Name}}" value="{{old .Name .Value}}" class="glass-input w-full">
+        {{else if eq .Input "email"}}
+            <input type="email" id="{{.Name}}" name="{{.Name}}" value="{{old .Name .Value}}"{{with .Placeholder}} placeholder="{{.}}"{{end}} class="glass-input w-full">
         {{else if eq .Input "password"}}
-            <input type="password" id="{{.Name}}" name="{{.Name}}" autocomplete="new-password" class="glass-input w-full">
+            <input type="password" id="{{.Name}}" name="{{.Name}}" autocomplete="new-password"{{with .Placeholder}} placeholder="{{.}}"{{end}} class="glass-input w-full">
         {{else if eq .Input "select"}}
-            <select id="{{.Name}}" name="{{.Name}}" class="glass-input w-full">
+            <select id="{{.Name}}" name="{{.Name}}" class="glass-select w-full">
+                {{if .Empty}}<option value="">—</option>{{end}}
                 {{range .Options}}<option value="{{.Value}}"{{if selected $.Name .Value $.Value}} selected{{end}}>{{.Label}}</option>{{end}}
+            </select>
+        {{else if eq .Input "radio"}}
+            <div role="radiogroup" aria-labelledby="{{.Name}}-label" class="flex flex-wrap gap-x-5 gap-y-2 pt-2">
+                {{if and .Empty (not .Required)}}
+                    <label class="flex items-center gap-2 text-sm text-gray-700"><input type="radio" name="{{.Name}}" value=""{{if not (old .Name .Value)}} checked{{end}}> None</label>
+                {{end}}
+                {{range .Options}}
+                    <label class="flex items-center gap-2 text-sm text-gray-700"><input type="radio" name="{{$.Name}}" value="{{.Value}}"{{if checked $.Name .Value $.Value}} checked{{end}}> {{.Label}}</label>
+                {{end}}
+            </div>
+        {{else if eq .Input "multiselect"}}
+            {{/* As with the boxes below, the browser sends nothing when nothing is chosen. */}}
+            {{$current := .Value}}{{if errors}}{{$current = ""}}{{end}}
+            <select id="{{.Name}}" name="{{.Name}}[]" multiple size="6" class="glass-input w-full">
+                {{range .Options}}<option value="{{.Value}}"{{if selected $.Name .Value $current}} selected{{end}}>{{.Label}}</option>{{end}}
             </select>
         {{else if eq .Input "checkboxes"}}
             {{/* A browser sends nothing when every box is unchecked, so after an error the submitted input alone decides. */}}
             {{$current := .Value}}{{if errors}}{{$current = ""}}{{end}}
-            <div id="{{.Name}}" class="flex flex-wrap gap-x-5 gap-y-2 pt-2 max-h-60 overflow-y-auto">
+            <div id="{{.Name}}" role="group" aria-labelledby="{{.Name}}-label" class="flex flex-wrap gap-x-5 gap-y-2 pt-2 max-h-60 overflow-y-auto">
                 {{range .Options}}
                     <label class="flex items-center gap-2 text-sm text-gray-700">
                         <input type="checkbox" name="{{$.Name}}[]" value="{{.Value}}"{{if checked $.Name .Value $current}} checked{{end}} class="rounded">
@@ -30,10 +63,29 @@
                     <span class="text-sm text-gray-400">There are none yet.</span>
                 {{end}}
             </div>
+        {{else if eq .Input "file" "image"}}
+            {{with .File}}
+                <div class="flex items-center gap-4 mb-2">
+                    {{if and .URL (eq $.Input "image")}}
+                        <a href="{{.URL}}" target="_blank" rel="noopener"><img src="{{.URL}}" alt="{{$.Label}}" class="h-24 w-auto rounded-lg"></a>
+                    {{else if .URL}}
+                        <a href="{{.URL}}" target="_blank" rel="noopener" class="text-sm text-primary-600 hover:underline break-all"><i class="icon-file"></i> {{.Name}}</a>
+                    {{else}}
+                        <span class="text-sm text-gray-600 break-all"><i class="icon-file"></i> {{.Name}}</span>
+                    {{end}}
+                    {{if $.Removable}}
+                        <label class="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" name="{{$.RemoveName}}" value="1" class="rounded"> Remove</label>
+                    {{end}}
+                </div>
+            {{end}}
+            <input type="file" id="{{.Name}}" name="{{.Name}}"{{if eq .Input "image"}} accept="image/jpeg,image/png,image/gif,image/bmp,image/webp"{{end}} class="block w-full text-sm text-gray-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-primary-50 file:text-primary-700 file:text-sm file:font-medium hover:file:bg-primary-100">
+        {{else if eq .Input "display"}}
+            <div class="text-sm text-gray-700 pt-2">{{template "admin::partials.cell" .Cell}}</div>
         {{else}}
-            <input type="text" id="{{.Name}}" name="{{.Name}}" value="{{old .Name .Value}}" class="glass-input w-full">
+            <input type="text" id="{{.Name}}" name="{{.Name}}" value="{{old .Name .Value}}"{{with .Placeholder}} placeholder="{{.}}"{{end}} class="glass-input w-full">
         {{end}}
         {{with .Help}}<p class="text-xs text-gray-500 mt-1">{{.}}</p>{{end}}
-        {{with error .Name}}<p class="text-xs text-red-600 mt-1">{{.}}</p>{{end}}
+        {{with error .Name}}<p class="text-xs text-red-600 mt-1" role="alert">{{.}}</p>{{end}}
     </div>
 </div>
+{{end}}

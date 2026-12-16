@@ -2,7 +2,6 @@ package admin
 
 import (
 	"net/http"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -93,9 +92,22 @@ func (p Permission) allows(prefix, method, path string) bool {
 // pathMatches compares a path with a pattern where "*" stands for any text,
 // slashes included.
 func pathMatches(pattern, path string) bool {
-	expression := strings.ReplaceAll(regexp.QuoteMeta(pattern), `\*`, ".*")
+	parts := strings.Split(pattern, "*")
+	if len(parts) == 1 {
+		return pattern == path
+	}
+	path, ok := strings.CutPrefix(path, parts[0])
+	if !ok {
+		return false
+	}
+	last := len(parts) - 1
+	for _, part := range parts[1:last] {
+		if _, path, ok = strings.Cut(path, part); !ok {
+			return false
+		}
+	}
 
-	return regexp.MustCompile("(?s)^" + expression + "$").MatchString(path)
+	return strings.HasSuffix(path, parts[last])
 }
 
 // authorize lets a request through when the admin's permissions allow it.
@@ -107,7 +119,7 @@ func (a *Admin) authorize(r *web.Request, next web.Next) *web.Response {
 		return web.Abort(http.StatusForbidden)
 	}
 
-	return web.View("admin::denied", nil).WithStatus(http.StatusForbidden)
+	return viewPage(r, "denied", nil).WithStatus(http.StatusForbidden)
 }
 
 func deref(s *string) string {

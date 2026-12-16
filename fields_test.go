@@ -67,29 +67,29 @@ func TestModelFieldsNeedsAStructWithAnID(t *testing.T) {
 
 func TestResourceDefaultsSkipKeysAndTimestampsInTheForm(t *testing.T) {
 	res := NewResource[article]("articles", "Articles")
-	if err := res.check(); err != nil {
+	if err := res.check(Config{}); err != nil {
 		t.Fatal(err)
 	}
 
 	var form []string
-	for _, f := range res.form {
-		form = append(form, f.Name)
+	for _, ff := range res.form.fields {
+		form = append(form, ff.field.Name)
 	}
 	if got := strings.Join(form, ","); got != "Title,Body,Summary,Views,Published,PublishedAt,Rating,AuthorName" {
 		t.Fatalf("form fields = %s", got)
 	}
-	if len(res.grid) != 11 {
-		t.Fatalf("grid has %d columns, want 11", len(res.grid))
+	if len(res.grid.columns) != 11 {
+		t.Fatalf("grid has %d columns, want 11", len(res.grid.columns))
 	}
 }
 
 func TestResourceRejectsAMisspelledField(t *testing.T) {
-	err := NewResource[article]("articles", "Articles").Columns("Titel").check()
+	err := NewResource[article]("articles", "Articles").Columns("Titel").check(Config{})
 	if err == nil || !strings.Contains(err.Error(), `"Titel"`) {
 		t.Fatalf("err = %v, want a message naming Titel", err)
 	}
 
-	if err := NewResource[article]("articles", "Articles").Fields("Tags").check(); err == nil {
+	if err := NewResource[article]("articles", "Articles").Fields("Tags").check(Config{}); err == nil {
 		t.Fatal("a []string field was accepted in the form")
 	}
 }

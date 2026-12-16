@@ -1,53 +1,84 @@
-{{/* A resource's list page. Receives an admin.gridPage: Title, Slug, Headers, Rows (ID, Cells (Text, Tags), Locked), Paginator, Total. */}}
+{{/*
+    A list page. Receives an admin.gridPage: Title, Slug, Headers (Label, SortURL, Sorted),
+    Rows (ID, Cells, Locked), Viewable, ReadOnly, Paginator, Total, Span (the number of table columns), and Tools, which is nil for the panel's own tables.
+*/}}
 {{template "admin::layout" .}}
 
 {{define "title"}}{{.Title}} | {{adminTitle}}{{end}}
 
 {{define "content"}}
-<div class="glass-card">
-    <div class="flex items-center justify-between px-5 py-3 border-b border-gray-200/30">
+{{$page := .}}
+{{$selectable := and .Tools .Tools.Selectable}}
+{{with error "ids"}}<div class="glass-alert-danger mb-4" role="alert">{{.}}</div>{{end}}
+<div class="glass-card" data-grid>
+    <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b border-gray-200/30">
         <h3 class="text-sm font-semibold text-gray-700">{{.Title}} <span class="text-gray-400 font-normal">({{.Total}})</span></h3>
-        <a href="{{route (print "admin." .Slug ".create")}}" class="glass-btn glass-btn-primary text-sm">
-            <i class="icon-plus"></i> New
-        </a>
+        <div class="flex flex-wrap items-center gap-2">
+            {{if .Tools}}{{template "admin::partials.grid-tools" .}}{{end}}
+            {{if not .ReadOnly}}
+            {{$create := route (print "admin." .Slug ".create")}}
+            {{if adminCan "GET" $create}}
+            <a href="{{$create}}" class="glass-btn glass-btn-primary text-sm"><i class="icon-plus"></i> New</a>
+            {{end}}
+            {{end}}
+        </div>
     </div>
 
-    <div class="overflow-x-auto">
+    {{if .Tools}}{{template "admin::partials.grid-filter" .}}{{end}}
+
+    <div class="relative overflow-x-auto">
         <table class="glass-table">
             <thead>
                 <tr>
-                    {{range .Headers}}<th>{{.}}</th>{{end}}
+                    {{if $selectable}}<th class="w-10"><input type="checkbox" data-grid-select-all aria-label="Select every row of this page"></th>{{end}}
+                    {{range .Headers}}{{template "admin::partials.grid-header" .}}{{end}}
                     <th class="text-right">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 {{range $row := .Rows}}
                 <tr>
-                    {{range .Cells}}<td>{{.Text}}{{range .Tags}}<span class="inline-block px-2 py-0.5 mr-1 mb-1 rounded-md bg-primary-100 text-primary-700 text-xs">{{.}}</span>{{end}}</td>{{end}}
+                    {{if $selectable}}<td><input type="checkbox" name="ids[]" value="{{$row.ID}}" form="grid-selection" data-grid-select aria-label="Select row {{$row.ID}}"></td>{{end}}
+                    {{range .Cells}}<td>{{template "admin::partials.cell" .}}</td>{{end}}
                     <td class="text-right whitespace-nowrap">
-                        <a href="{{route (print "admin." $.Slug ".edit") "id" $row.ID}}" class="glass-btn glass-btn-secondary glass-btn-xs">
-                            <i class="icon-edit"></i> Edit
-                        </a>
-                        {{if not .Locked}}
-                        <form method="POST" action="{{route (print "admin." $.Slug ".destroy") "id" $row.ID}}" class="inline" onsubmit="return confirm('Delete this row?')">
+                        {{if $page.Viewable}}
+                        {{$show := route (print "admin." $page.Slug ".show") "id" $row.ID}}
+                        {{if adminCan "GET" $show}}
+                        <a href="{{$show}}" class="glass-btn glass-btn-secondary glass-btn-xs" title="View"><i class="icon-eye"></i><span class="sr-only">View</span></a>
+                        {{end}}
+                        {{end}}
+                        {{if not $page.ReadOnly}}
+                        {{$edit := route (print "admin." $page.Slug ".edit") "id" $row.ID}}
+                        {{if adminCan "GET" $edit}}
+                        <a href="{{$edit}}" class="glass-btn glass-btn-secondary glass-btn-xs" title="Edit"><i class="icon-edit"></i><span class="sr-only">Edit</span></a>
+                        {{end}}
+                        {{end}}
+                        {{$destroy := route (print "admin." $page.Slug ".destroy") "id" $row.ID}}
+                        {{if and (not .Locked) (adminCan "DELETE" $destroy)}}
+                        <form method="POST" action="{{$destroy}}" class="inline" onsubmit="return confirm('Delete this row?')">
                             {{csrfField}}
                             {{methodField "DELETE"}}
-                            <button type="submit" class="glass-btn glass-btn-danger glass-btn-xs"><i class="icon-trash"></i> Delete</button>
+                            <button type="submit" class="glass-btn glass-btn-danger glass-btn-xs" title="Delete"><i class="icon-trash"></i><span class="sr-only">Delete</span></button>
                         </form>
                         {{end}}
                     </td>
                 </tr>
                 {{else}}
-                <tr><td colspan="{{len .Headers}}" class="text-center text-gray-400 py-8">No rows yet.</td></tr>
+                <tr><td colspan="{{.Span}}" class="text-center text-gray-400 py-8">{{if and .Tools (or .Tools.Filtered .Tools.Search .Tools.Scope)}}No rows match.{{else}}No rows yet.{{end}}</td></tr>
                 {{end}}
             </tbody>
         </table>
     </div>
 
-    {{with .Paginator}}
-    <div class="px-5 py-3 border-t border-gray-200/30">
-        {{template "pagination::links" .}}
+    <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-t border-gray-200/30">
+        {{if .Tools}}
+        <label class="flex items-center gap-2 text-xs text-gray-500">Rows per page
+            <select name="per_page" form="grid-form" class="glass-select text-xs" style="width: 5rem" onchange="this.form.requestSubmit()">
+                {{range .Tools.Choices}}<option value="{{.}}"{{if eq . $page.Tools.PerPage}} selected{{end}}>{{.}}</option>{{end}}
+            </select>
+        </label>
+        {{end}}
+        {{with .Paginator}}{{template "admin::partials.pagination" .}}{{end}}
     </div>
-    {{end}}
 </div>
 {{end}}

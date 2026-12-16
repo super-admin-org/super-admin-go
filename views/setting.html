@@ -9,7 +9,7 @@
         <h3 class="text-sm font-semibold text-gray-700">{{.Title}} · {{adminUser.Username}}</h3>
     </div>
 
-    <form method="POST" action="{{route "admin.setting.update"}}" class="p-5 space-y-4">
+    <form method="POST" enctype="multipart/form-data" action="{{route "admin.setting.update"}}" class="p-5 space-y-4">
         {{csrfField}}
         {{methodField "PUT"}}
 

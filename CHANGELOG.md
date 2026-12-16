@@ -2,6 +2,45 @@
 
 ## Unreleased
 
+### Phase 5
+
+- Every row has a detail page at `/<slug>/{id}`, with a **View** button in the list and on the edit form. Without configuration it shows the fields of the list and the form, except password and hidden inputs.
+- `ResourceOf.Show` configures the page: `Field` with the options of a list column, `Divider`, `Title`, `With`, `Tool`, `Content`, `DisableList`, `DisableEdit` and `DisableDelete`. Mistakes stop the application at startup.
+- Related rows on the detail page: `One` shows one row as a panel, and `Many` shows several as a table that sorts and has pages.
+- Widgets: `Box`, `InfoBox`, `Table`, `Tabs`, `Alert`, `Text`, `HTML`, `View`, `Row`, `Stack` and `Span`. They escape text, and an application can write its own with the `Widget` interface.
+- `NewPage` adds a page of widgets to the panel, and `Admin.Dashboard` replaces the dashboard.
+- `URL` returns the link to a path of the panel.
+- **Changed:** the buttons of a list's rows are icons. Their names show on hover and are read by screen readers.
+- **Changed:** an empty slug, or one that starts or ends with a slash, stops the application at startup.
+
+### Phase 4
+
+- `ResourceOf.Form` configures the create and edit pages: `Text`, `Textarea`, `Email`, `Password`, `Number`, `Decimal`, `Select`, `MultipleSelect`, `Radio`, `Checkbox`, `Switch`, `Date`, `Datetime`, `Hidden`, `Display`, `File`, `Image`, `BelongsTo` and `BelongsToMany`. Mistakes stop the application at startup.
+- Options for each input: `Rules`, `RulesFor`, `Unique`, `Required`, `Optional`, `Default`, `Help`, `Placeholder`, `Options`, `OptionsFrom`, `Confirmed`, `Disk`, `Directory` and `Show`.
+- Uploads to a storage disk. Files are deleted when they are replaced, removed, or their row is deleted, unless another row uses them.
+- Avatars for admin accounts, on the Users and User setting pages.
+- `ADMIN_UPLOAD_DISK` and `ADMIN_UPLOAD_LIMIT`.
+- Fields of type `numeric.Decimal`, `date.Date`, `uuid.UUID` and `db.JSON` lists.
+- `Column.Image` also shows a path on a storage disk, and `Column.File` links to a file.
+- The form explains when the database refuses a row.
+- **Changed:** the default list, its exports and the default form leave out fields tagged `json:"-"`. The default list also leaves out `Password`, and `Fields("Password")` stores the password hashed.
+- **Changed:** a relative path in a `Column.Image` is a path on the upload disk, not on the website. Values that start with `/` or `https://` stay as they are.
+- **Changed:** Go 1.27.1 is the minimum. Go 1.27.0 has a bug in `database/sql` that can make a page hang.
+- Fixed: large floats showed as `1.5e+06`, and the sidebar broke initials outside ASCII.
+
+### Phase 3
+
+- `ResourceOf.Grid` configures the list page: columns with `Sortable`, `Searchable`, `Label`, `DateTime`, `Image`, `Link`, `Limit` and `Display`, relationship columns such as `User.Name`, `With`, `Query`, `OrderBy`, `OrderByDesc` and `PerPage`. Mistakes stop the application at startup.
+- Filters `Like`, `Equal`, `In`, `Between`, `Gt` and `Lt`, with choices from `Select` or `SelectFrom`, and `Scope` tabs.
+- Deleting selected rows in one transaction, at `DELETE /<slug>/selected`.
+- CSV export of all rows, the page or the selected rows, with the list's search, filters and order.
+- Lists without `Grid` can be sorted by every column and searched in their text columns.
+- New, Edit and Delete buttons show only when the admin's permissions allow them. Views can ask with `adminCan`.
+- Deleting a row returns to the list with its search, filters and page, and explains when another table still uses the row.
+- Booleans show a check mark or a cross. Headings write ID and URL in capitals.
+- Tested on MySQL.
+- **Breaking:** for a copied `grid` view, `Headers` are now structs (`Label`, `SortURL`, `Sorted`) and the cells' `Tags` have `Text` and `Class`.
+
 ### Phase 2
 
 - Permission checks on every page but login and logout, with the PHP edition's `http_method` and `http_path` rules. An account without a permission for a page gets status 403.

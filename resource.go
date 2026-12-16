@@ -1,57 +1,107 @@
 package admin
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
+	"net/url"
+	"path"
 	"reflect"
 	"slices"
 	"strings"
 
-	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/routing"
-	"go.laravel.com/validation"
 	"go.laravel.com/web"
 )
 
-// Resource is a set of admin pages (list, create, edit, delete) for one
-// model. Create one with NewResource.
+// Resource is something the panel has pages for: a model, made by NewResource,
+// or a page of widgets, made by NewPage.
 type Resource interface {
 	Slug() string
 	Title() string
-	check() error
+	// icon is the icon of its menu item.
+	icon() string
+	check(cfg Config) error
+	// disks returns the storage disks that the pages use.
+	disks() []string
 	routes(route *routing.Router)
+}
+
+// modelResource is a Resource with the rows of a model.
+type modelResource interface {
+	Resource
+	model() reflect.Type
 	count(ctx context.Context) (int, error)
+	// secretInputs are the form's inputs that the operation log leaves out.
+	secretInputs() []string
 }
 
 // ResourceOf builds the pages for model type T from its struct fields.
 type ResourceOf[T any] struct {
-	slug    string
-	title   string
-	columns []string
-	fields  []string
+	slug  string
+	title string
+	// name is the part of the route names after "admin.", and is empty when
+	// it is the slug.
+	name string
+	// readOnly is whether rows can only be shown and deleted.
+	readOnly bool
+	columns  []string
+	fields   []string
 
-	grid []field
-	form []field
+	configure func(g *Grid[T])
+	build     func(f *Form[T])
+	describe  func(s *Show[T])
+
+	grid   *Grid[T]
+	form   *Form[T]
+	detail *Show[T]
 }
 
 // NewResource returns the pages for model T under /admin/<slug>. Without
-// Columns or Fields, the list shows every column and the form edits every
-// column except ID and the timestamps.
+// Columns, Grid, Fields or Form, the list shows every column and the form edits
+// every column except ID and the timestamps. Both leave out the fields tagged
+// json:"-", and the list also leaves out a field named Password. Without Show,
+// the detail page shows what the list and the form show.
 func NewResource[T any](slug, title string) *ResourceOf[T] {
 	return &ResourceOf[T]{slug: slug, title: title}
 }
 
-// Columns chooses the fields the list shows, by Go field name.
+// Columns chooses the fields the list shows, by Go field name. Every column
+// can be sorted, and the search box covers the text columns. Use Grid to
+// choose more than the fields.
 func (res *ResourceOf[T]) Columns(names ...string) *ResourceOf[T] {
 	res.columns = names
 
 	return res
 }
 
-// Fields chooses the fields the form edits, by Go field name.
+// Grid configures the list page in place of Columns.
+func (res *ResourceOf[T]) Grid(configure func(g *Grid[T])) *ResourceOf[T] {
+	res.configure = configure
+
+	return res
+}
+
+// Fields chooses the fields the form edits, by Go field name. Each gets the
+// input that suits its type. Use Form to choose the inputs.
 func (res *ResourceOf[T]) Fields(names ...string) *ResourceOf[T] {
 	res.fields = names
+
+	return res
+}
+
+// Form configures the create and edit pages in place of Fields.
+func (res *ResourceOf[T]) Form(build func(f *Form[T])) *ResourceOf[T] {
+	res.build = build
+
+	return res
+}
+
+// Show configures the detail page.
+func (res *ResourceOf[T]) Show(describe func(s *Show[T])) *ResourceOf[T] {
+	res.describe = describe
 
 	return res
 }
@@ -62,11 +112,40 @@ func (res *ResourceOf[T]) Slug() string { return res.slug }
 // Title returns the resource's display name.
 func (res *ResourceOf[T]) Title() string { return res.title }
 
+func (res *ResourceOf[T]) routeName() string { return cmp.Or(res.name, res.slug) }
+
+func (res *ResourceOf[T]) secretInputs() []string {
+	var names []string
+	for _, ff := range res.form.fields {
+		if ff.field != nil && (ff.input == "password" || ff.field.Secret) {
+			names = append(names, ff.field.Column)
+		}
+	}
+
+	return names
+}
+
+func (res *ResourceOf[T]) icon() string { return "icon-table" }
+
+func (res *ResourceOf[T]) model() reflect.Type { return reflect.TypeFor[T]() }
+
+// checkSlug refuses a slug that would take over another page of the panel.
+func checkSlug(kind, slug string) error {
+	if strings.Trim(slug, "/") != slug || slug == "" {
+		return fmt.Errorf("%s %q: the slug is a path such as reports, without a slash at its ends", kind, slug)
+	}
+	if slug == "auth" || strings.HasPrefix(slug, "auth/") {
+		return fmt.Errorf("%s %q: the panel's own pages are under auth, so choose another slug", kind, slug)
+	}
+
+	return nil
+}
+
 // check reads T's fields once at startup, so a misspelled field name stops
 // the application instead of failing a request later.
-func (res *ResourceOf[T]) check() error {
-	if res.slug == "auth" || strings.HasPrefix(res.slug, "auth/") {
-		return fmt.Errorf("resource %q: the panel's own pages are under auth, so choose another slug", res.slug)
+func (res *ResourceOf[T]) check(cfg Config) error {
+	if err := checkSlug("resource", res.slug); err != nil {
+		return err
 	}
 
 	all, err := modelFields(reflect.TypeFor[T]())
@@ -74,23 +153,97 @@ func (res *ResourceOf[T]) check() error {
 		return fmt.Errorf("resource %q: %w", res.slug, err)
 	}
 
-	res.grid, err = pick(all, res.columns, nil)
-	if err != nil {
-		return fmt.Errorf("resource %q columns: %w", res.slug, err)
+	if err := res.buildGrid(all, cfg.UploadDisk); err != nil {
+		return fmt.Errorf("resource %q grid: %w", res.slug, err)
 	}
-	res.form, err = pick(all, res.fields, []string{"ID", "CreatedAt", "UpdatedAt", "DeletedAt"})
-	if err != nil {
-		return fmt.Errorf("resource %q fields: %w", res.slug, err)
+	if err := res.buildForm(all, cfg.UploadDisk); err != nil {
+		return fmt.Errorf("resource %q form: %w", res.slug, err)
+	}
+	res.detail = newShow[T](all, cfg)
+	if res.describe != nil {
+		res.describe(res.detail)
+	} else {
+		res.detail.fromPages(res.grid, res.form)
+	}
+	if err := res.detail.check(); err != nil {
+		return fmt.Errorf("resource %q show: %w", res.slug, err)
 	}
 
 	return nil
 }
 
-func pick(all []field, names, skip []string) ([]field, error) {
+func (res *ResourceOf[T]) disks() []string {
+	disks := append(res.grid.disks(), res.detail.disks()...)
+	for _, ff := range res.form.fields {
+		if ff.uploads() {
+			disks = append(disks, ff.diskName())
+		}
+	}
+
+	return disks
+}
+
+func (res *ResourceOf[T]) buildForm(all []field, disk string) error {
+	res.form = newForm[T](all, disk)
+	if res.build != nil {
+		if len(res.fields) > 0 {
+			return errors.New("use either Fields or Form, not both")
+		}
+		res.build(res.form)
+
+		return res.form.check()
+	}
+
+	fields, err := pick(all, res.fields, func(f field) bool {
+		return slices.Contains([]string{"ID", "CreatedAt", "UpdatedAt", "DeletedAt"}, f.Name) ||
+			f.Secret && f.Name != "Password" || f.Input == ""
+	})
+	if err != nil {
+		return err
+	}
+	for _, f := range fields {
+		res.form.auto(f)
+	}
+
+	return res.form.check()
+}
+
+func (res *ResourceOf[T]) buildGrid(all []field, disk string) error {
+	res.grid = newGrid[T](all)
+	res.grid.disk = disk
+	if res.configure != nil {
+		if len(res.columns) > 0 {
+			return errors.New("use either Columns or Grid, not both")
+		}
+		res.configure(res.grid)
+
+		return res.grid.check()
+	}
+
+	columns, err := pick(all, res.columns, func(f field) bool { return f.Secret })
+	if err != nil {
+		return err
+	}
+	for _, f := range columns {
+		c := res.grid.Column(f.Name)
+		if f.Kind != listKind {
+			c.Sortable()
+		}
+		if f.Kind == textKind {
+			c.Searchable()
+		}
+	}
+
+	return res.grid.check()
+}
+
+// pick returns the named fields, or all that skip doesn't leave out when there
+// are no names.
+func pick(all []field, names []string, skip func(f field) bool) ([]field, error) {
 	if len(names) == 0 {
 		var picked []field
 		for _, f := range all {
-			if !slices.Contains(skip, f.Name) {
+			if !skip(f) {
 				picked = append(picked, f)
 			}
 		}
@@ -111,159 +264,87 @@ func pick(all []field, names, skip []string) ([]field, error) {
 }
 
 func (res *ResourceOf[T]) routes(route *routing.Router) {
-	route.Resource(res.slug, routing.Resource{
+	// A path of its own, so a permission for the list doesn't include it.
+	route.Delete("/"+res.slug+"/selected", res.destroySelected).Name(res.slug + ".destroy-selected")
+	pages := routing.Resource{
 		Index:     res.index,
-		Create:    res.create,
-		Store:     res.store,
-		Edit:      res.edit,
-		Update:    res.update,
+		Show:      res.show,
 		Destroy:   res.destroy,
 		Parameter: "id",
-	})
+	}
+	if !res.readOnly {
+		pages.Create, pages.Store, pages.Edit, pages.Update = res.create, res.store, res.edit, res.update
+	}
+	route.Resource(res.slug, pages)
 }
 
 func (res *ResourceOf[T]) count(ctx context.Context) (int, error) {
 	return model.Query[T]().Count(ctx)
 }
 
-type gridPage struct {
-	Title     string
-	Slug      string
-	Headers   []string
-	Rows      []gridRow
-	Paginator any
-	Total     int
-}
-
-type gridRow struct {
-	ID    any
-	Cells []gridCell
-	// Locked hides the delete button.
-	Locked bool
-}
-
-// gridCell shows Text, or each of Tags as a badge.
-type gridCell struct {
-	Text string
-	Tags []string
-}
-
-func textCell(value any) gridCell { return gridCell{Text: display(reflect.ValueOf(value))} }
-
-func (res *ResourceOf[T]) index(r *web.Request) *web.Response {
-	page, err := model.Query[T]().OrderByDesc("id").Paginate(r, r.Page(20))
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	data := gridPage{Title: res.title, Slug: res.slug, Paginator: page, Total: page.Total()}
-	for _, f := range res.grid {
-		data.Headers = append(data.Headers, f.Label)
-	}
-	for _, item := range page.Items() {
-		v := reflect.ValueOf(item)
-		row := gridRow{ID: v.FieldByName("ID").Interface()}
-		for _, f := range res.grid {
-			row.Cells = append(row.Cells, gridCell{Text: display(v.FieldByIndex(f.Index))})
-		}
-		data.Rows = append(data.Rows, row)
-	}
-
-	return web.View("admin::grid", data)
-}
-
-type formPage struct {
-	Title  string
-	Slug   string
-	ID     any
-	Fields []formField
-}
-
-type formField struct {
-	Name     string
-	Label    string
-	Input    string
-	Step     string
-	Value    any
-	Required bool
-	Help     string
-	// Options are the choices of a select or checkboxes field.
-	Options []option
-}
-
-type option struct {
-	Value any
-	Label string
-}
-
-func (res *ResourceOf[T]) formPage(item *T) formPage {
-	page := formPage{Title: res.title, Slug: res.slug}
-	var v reflect.Value
-	if item != nil {
-		v = reflect.ValueOf(item).Elem()
-		page.ID = v.FieldByName("ID").Interface()
-	}
-	for _, f := range res.form {
-		ff := formField{Name: f.Column, Label: f.Label, Input: f.Input, Step: step(f), Required: required(f)}
-		if item != nil {
-			ff.Value = formValue(v.FieldByIndex(f.Index))
-		}
-		page.Fields = append(page.Fields, ff)
-	}
-
-	return page
-}
-
-func (res *ResourceOf[T]) create(r *web.Request) *web.Response {
-	return web.View("admin::form", res.formPage(nil))
-}
+func (res *ResourceOf[T]) create(r *web.Request) *web.Response { return res.page(r, nil) }
 
 func (res *ResourceOf[T]) edit(r *web.Request) *web.Response {
-	item, err := model.FromRoute[T](r, "id")
+	item, err := res.find(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return web.View("admin::form", res.formPage(&item))
+	return res.page(r, &item)
+}
+
+// find loads the row of the request with the relationships the form shows.
+func (res *ResourceOf[T]) find(r *web.Request) (T, error) {
+	item, err := model.FromRoute[T](r, "id")
+	if relations := res.form.relations(); err == nil && len(relations) > 0 {
+		err = model.Load(r, &item, relations...)
+	}
+
+	return item, err
+}
+
+func (res *ResourceOf[T]) page(r *web.Request, item *T) *web.Response {
+	page := formPage{Title: res.title, Slug: res.routeName()}
+	if item != nil {
+		page.ID, page.Viewable = idOf(*item), true
+	}
+	var err error
+	if page.Fields, err = res.form.show(r, item); err != nil {
+		return web.Fail(err)
+	}
+
+	return viewPage(r, "form", page)
 }
 
 func (res *ResourceOf[T]) store(r *web.Request) *web.Response {
-	input, err := res.validate(r)
+	in, err := res.form.read(r, nil)
 	if err != nil {
 		return web.Fail(err)
 	}
-
 	var item T
-	v := reflect.ValueOf(&item).Elem()
-	for i, f := range res.form {
-		v.FieldByIndex(f.Index).Set(input[i])
-	}
-	if err := model.Create(r, &item); err != nil {
-		return web.Fail(err)
-	}
 
-	return web.RedirectRoute("admin."+res.slug+".index").With("status", res.title+" saved.")
+	return res.save(r, &item, in, true)
 }
 
 func (res *ResourceOf[T]) update(r *web.Request) *web.Response {
-	item, err := model.FromRoute[T](r, "id")
+	item, err := res.find(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	input, err := res.validate(r)
+	in, err := res.form.read(r, &item)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	values := db.Values{}
-	for i, f := range res.form {
-		values[f.Column] = input[i].Interface()
-	}
-	if err := model.Update(r, &item, values); err != nil {
-		return web.Fail(err)
+	return res.save(r, &item, in, false)
+}
+
+func (res *ResourceOf[T]) save(r *web.Request, item *T, in *submission, creating bool) *web.Response {
+	if err := res.form.save(r, item, in, creating); err != nil {
+		return saveFailed(r, err)
 	}
 
-	return web.RedirectRoute("admin."+res.slug+".index").With("status", res.title+" saved.")
+	return web.RedirectRoute("admin."+res.routeName()+".index").With("status", res.title+" saved.")
 }
 
 func (res *ResourceOf[T]) destroy(r *web.Request) *web.Response {
@@ -272,62 +353,31 @@ func (res *ResourceOf[T]) destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if err := model.Delete(r, &item); err != nil {
-		return web.Fail(err)
+		return deleteFailed(err)
 	}
+	res.removeFiles(r, item)
 
-	return web.RedirectRoute("admin."+res.slug+".index").With("status", res.title+" deleted.")
+	return res.back(r).With("status", res.title+" deleted.")
 }
 
-// validate binds the request into a struct built at run time from the form's
-// fields only, so a request can't set a column the form doesn't show. It
-// returns one value per form field, in the model's own types.
-func (res *ResourceOf[T]) validate(r *web.Request) ([]reflect.Value, error) {
-	structFields := make([]reflect.StructField, len(res.form))
-	for i, f := range res.form {
-		structFields[i] = reflect.StructField{
-			Name: f.Name,
-			Type: bindType(f),
-			Tag:  reflect.StructTag(fmt.Sprintf(`json:%q`, f.Column)),
+// removeFiles deletes the files of rows that were deleted.
+func (res *ResourceOf[T]) removeFiles(ctx context.Context, items ...T) {
+	for _, item := range items {
+		for _, file := range res.form.storedFiles(&item) {
+			removeUnused[T](ctx, file.change.disk, file.field.Column, file.change.old)
 		}
 	}
-	input := reflect.New(reflect.StructOf(structFields))
-
-	rules := make([]validation.FieldRules, len(res.form))
-	for i, f := range res.form {
-		rules[i] = bindRules(input.Elem().Field(i).Addr().Interface(), f)
-	}
-	if err := r.ValidateInto(input.Interface(), rules...); err != nil {
-		return nil, err
-	}
-
-	values := make([]reflect.Value, len(res.form))
-	for i, f := range res.form {
-		value, err := modelValue(input.Elem().Field(i), f)
-		if err != nil {
-			return nil, err
-		}
-		values[i] = value
-	}
-
-	return values, nil
 }
 
-// required reports whether the form insists on a value. A checkbox always has
-// one, and a nullable field may be empty.
-func required(f field) bool {
-	return !f.Nullable && f.Input != "checkbox"
-}
-
-// step lets a number input accept decimals for float fields. Without it,
-// browsers only submit whole numbers.
-func step(f field) string {
-	t := f.Type
-	if f.Nullable {
-		t = t.Elem()
-	}
-	if t.Kind() == reflect.Float32 || t.Kind() == reflect.Float64 {
-		return "any"
+// back returns to the list a delete came from, with its search, filters, and
+// page.
+func (res *ResourceOf[T]) back(r *web.Request) *web.Response {
+	list, _ := path.Split(r.URL.Path)
+	list = strings.TrimSuffix(list, "/")
+	from, err := url.Parse(r.Header.Get("Referer"))
+	if err != nil || from.Path != list || from.RawQuery == "" {
+		return web.RedirectRoute("admin." + res.routeName() + ".index")
 	}
 
-	return "1"
+	return web.Redirect(list + "?" + from.RawQuery)
 }

@@ -27,6 +27,8 @@ type section[T any] struct {
 	// when it is new.
 	save   func(r *web.Request, item *T) error
 	remove func(ctx context.Context, item *T) error
+	// removed runs after a deleted item is gone for good.
+	removed func(ctx context.Context, item T)
 	// locked reports whether item can't be deleted.
 	locked func(ctx context.Context, item T) bool
 }
@@ -48,7 +50,7 @@ func (s section[T]) routes(route *routing.Router) {
 func (s section[T]) slug() string { return "auth." + s.name }
 
 func (s section[T]) index(r *web.Request) *web.Response {
-	data := gridPage{Title: s.title, Slug: s.slug(), Headers: s.headers}
+	data := gridPage{Title: s.title, Slug: s.slug(), Headers: textHeaders(s.headers)}
 	var items []T
 	if s.rows != nil {
 		all, err := s.rows(r)
@@ -67,7 +69,7 @@ func (s section[T]) index(r *web.Request) *web.Response {
 		data.Rows = append(data.Rows, gridRow{ID: s.id(item), Cells: s.cells(item), Locked: s.isLocked(r, item)})
 	}
 
-	return web.View("admin::grid", data)
+	return viewPage(r, "grid", data)
 }
 
 func (s section[T]) isLocked(ctx context.Context, item T) bool {
@@ -80,7 +82,7 @@ func (s section[T]) create(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.View("admin::form", formPage{Title: s.title, Slug: s.slug(), Fields: fields})
+	return viewPage(r, "form", formPage{Title: s.title, Slug: s.slug(), Fields: fields})
 }
 
 func (s section[T]) edit(r *web.Request) *web.Response {
@@ -98,7 +100,7 @@ func (s section[T]) edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.View("admin::form", formPage{Title: s.title, Slug: s.slug(), ID: s.id(item), Fields: fields})
+	return viewPage(r, "form", formPage{Title: s.title, Slug: s.slug(), ID: s.id(item), Fields: fields})
 }
 
 func (s section[T]) store(r *web.Request) *web.Response {
@@ -135,6 +137,9 @@ func (s section[T]) destroy(r *web.Request) *web.Response {
 	err = db.Transaction(r, func(ctx context.Context) error { return s.remove(ctx, &item) })
 	if err != nil {
 		return web.Fail(err)
+	}
+	if s.removed != nil {
+		s.removed(r, item)
 	}
 
 	return web.RedirectRoute("admin."+s.slug()+".index").With("status", s.title+" deleted.")

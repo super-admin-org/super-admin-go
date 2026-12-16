@@ -130,7 +130,7 @@ func (a *Admin) menus() section[Menu] {
 		cells: func(item Menu) []gridCell {
 			return []gridCell{
 				textCell(item.ID), {Text: item.Title}, {Text: item.Icon}, {Text: deref(item.URI)},
-				textCell(item.Order), {Tags: roleNames(item.Roles)},
+				textCell(item.Order), tagsCell(roleNames(item.Roles)),
 			}
 		},
 		fields: menuFields,
@@ -141,11 +141,11 @@ func (a *Admin) menus() section[Menu] {
 
 // parentOptions lists the items that can be the parent of the item with the
 // ID: all but itself and the items below it.
-func parentOptions(rows []Menu, item int64) []option {
-	options := []option{{Value: int64(0), Label: "ROOT"}}
+func parentOptions(rows []Menu, item int64) []Option {
+	options := []Option{{Value: int64(0), Label: "ROOT"}}
 	tree := treeOf(rows, item)
 	for _, row := range tree.rows {
-		options = append(options, option{Value: row.ID, Label: tree.title(row)})
+		options = append(options, Option{Value: row.ID, Label: tree.title(row)})
 	}
 
 	return options
@@ -248,53 +248,108 @@ func removeMenu(ctx context.Context, item *Menu) error {
 	return nil
 }
 
-// seedMenu lists the dashboard and the resources in an empty menu, and adds
-// the Admin group to a menu that doesn't link to its pages yet.
-func (a *Admin) seedMenu(ctx context.Context) (created int, err error) {
-	rows, err := menuRows(ctx)
-	if err != nil {
-		return 0, err
-	}
-	if slices.ContainsFunc(rows, func(row Menu) bool { return strings.Trim(deref(row.URI), "/") == "auth/users" }) {
-		return 0, nil
-	}
-
-	if len(rows) == 0 {
-		rows = []Menu{{Order: 1, Title: "Dashboard", Icon: "icon-chart-bar", URI: ptr("/")}}
-		for i, res := range a.resources {
-			rows = append(rows, Menu{Order: int64(i + 2), Title: res.Title(), Icon: "icon-table", URI: ptr(res.Slug())})
-		}
-		if err := model.CreateMany(ctx, rows); err != nil {
-			return 0, err
-		}
-		created = len(rows)
-	}
-
-	group := Menu{Order: nextOrder(rows), Title: "Admin", Icon: "icon-server", URI: ptr("")}
-	if err := model.Create(ctx, &group); err != nil {
-		return 0, err
-	}
-	pages := []Menu{
+// panelMenu is the Admin group's items.
+func panelMenu() []Menu {
+	return []Menu{
 		{Title: "Users", Icon: "icon-users", URI: ptr("auth/users")},
 		{Title: "Roles", Icon: "icon-user", URI: ptr("auth/roles")},
 		{Title: "Permission", Icon: "icon-ban", URI: ptr("auth/permissions")},
 		{Title: "Menu", Icon: "icon-bars", URI: ptr("auth/menu")},
+		{Title: "Operation log", Icon: "icon-history", URI: ptr("auth/logs")},
+		{Title: "Templates", Icon: "icon-palette", URI: ptr("auth/templates")},
+		{Title: "Panel settings", Icon: "icon-sliders-h", URI: ptr("auth/panel")},
 	}
-	for i := range pages {
-		pages[i].ParentID, pages[i].Order = group.ID, group.Order+int64(i)+1
-	}
-	if err := model.CreateMany(ctx, pages); err != nil {
-		return 0, err
+}
+
+func menuPath(item Menu) string { return strings.Trim(deref(item.URI), "/") }
+
+// itemFor returns the item of rows that links to the path, or nil.
+func itemFor(rows []Menu, path string) *Menu {
+	i := slices.IndexFunc(rows, func(row Menu) bool {
+		// A group has no URI, as the dashboard's may be.
+		return menuPath(row) == path && (path != "" || deref(row.URI) != "")
+	})
+	if i < 0 {
+		return nil
 	}
 
-	role, err := model.Query[Role]().WhereEq("slug", administratorSlug).First(ctx)
-	if db.IsNotFound(err) {
-		return created + len(pages) + 1, nil
+	return &rows[i]
+}
+
+// seedMenu lists the dashboard, the resources, and the pages in an empty menu,
+// and adds the Admin group to a menu that doesn't link to its pages yet.
+func (a *Admin) seedMenu(ctx context.Context) ([]string, error) {
+	rows, err := menuRows(ctx)
+	if err != nil || itemFor(rows, "auth/users") != nil {
+		return nil, err
 	}
 
-	if err != nil {
-		return 0, err
+	return a.fillMenu(ctx, rows, len(rows) == 0)
+}
+
+// fillMenu adds the items that rows, the whole menu, lacks, and returns their
+// titles. The application's own pages are left out unless own is true.
+func (a *Admin) fillMenu(ctx context.Context, rows []Menu, own bool) ([]string, error) {
+	var created []string
+	add := func(items ...Menu) error {
+		for _, item := range items {
+			if err := model.Create(ctx, &item); err != nil {
+				return err
+			}
+			rows = append(rows, item)
+			created = append(created, item.Title)
+		}
+
+		return nil
 	}
 
-	return created + len(pages) + 1, model.Attach(ctx, &group, "roles", role.ID)
+	if own {
+		items := []Menu{{Title: "Dashboard", Icon: "icon-chart-bar", URI: ptr("/")}}
+		for _, res := range a.resources {
+			items = append(items, Menu{Title: res.Title(), Icon: res.icon(), URI: ptr(res.Slug())})
+		}
+		for _, item := range items {
+			if itemFor(rows, menuPath(item)) != nil {
+				continue
+			}
+			item.Order = nextOrder(rows)
+			if err := add(item); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	var missing []Menu
+	parent := int64(-1)
+	for _, item := range panelMenu() {
+		if found := itemFor(rows, menuPath(item)); found == nil {
+			missing = append(missing, item)
+		} else if parent < 0 {
+			// The new items go beside the panel's other pages.
+			parent = found.ParentID
+		}
+	}
+	if len(missing) == 0 {
+		return created, nil
+	}
+	if parent < 0 {
+		group := Menu{Order: nextOrder(rows), Title: "Admin", Icon: "icon-server", URI: ptr("")}
+		if err := add(group); err != nil {
+			return nil, err
+		}
+		group = rows[len(rows)-1]
+		parent = group.ID
+		role, err := model.Query[Role]().WhereEq("slug", administratorSlug).First(ctx)
+		if err == nil {
+			err = model.Attach(ctx, &group, "roles", role.ID)
+		}
+		if err != nil && !db.IsNotFound(err) {
+			return nil, err
+		}
+	}
+	for i := range missing {
+		missing[i].ParentID, missing[i].Order = parent, nextOrder(rows)+int64(i)
+	}
+
+	return created, add(missing...)
 }

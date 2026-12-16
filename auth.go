@@ -160,7 +160,7 @@ func (a *Admin) showLogin(r *web.Request) *web.Response {
 		return web.RedirectRoute("admin.dashboard")
 	}
 
-	return forgetStaleCookie(r, web.View("admin::login", map[string]any{"Title": a.cfg.Title}))
+	return forgetStaleCookie(r, viewPage(r, "login", map[string]any{"Title": a.title(r)}))
 }
 
 func (a *Admin) login(r *web.Request) *web.Response {
@@ -209,6 +209,19 @@ func (a *Admin) login(r *web.Request) *web.Response {
 	if err := rate.Clear(r, key); err != nil {
 		return web.Fail(err)
 	}
+	asks, err := a.askForCode(r, user, form.Remember)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if asks {
+		return web.RedirectRoute("admin.two-factor.challenge")
+	}
+
+	return a.finishLogin(r, user, form.Remember)
+}
+
+// finishLogin signs the admin in and goes to the page they asked for.
+func (a *Admin) finishLogin(r *web.Request, user *User, stay bool) *web.Response {
 	if err := startSession(r, user); err != nil {
 		return web.Fail(err)
 	}
@@ -217,7 +230,7 @@ func (a *Admin) login(r *web.Request) *web.Response {
 	if intended, ok := r.Session().Pull[string](sessionIntendedKey); ok && intended != "" {
 		res = web.Redirect(intended)
 	}
-	if !form.Remember {
+	if !stay {
 		return res
 	}
 
@@ -306,9 +319,9 @@ func findUser(ctx context.Context, id string) (*User, error) {
 	return &user, nil
 }
 
-// fingerprint signs the password hash with the application's key. It ties a
-// session or remember cookie to the password, so changing the password ends
-// the account's other logins.
+// fingerprint signs the password hash, and since when two-factor login is on,
+// with the application's key. It ties a session or remember cookie to them, so
+// changing either ends the account's other logins.
 func fingerprint(ctx context.Context, user *User) (string, error) {
 	encrypter, err := crypt.From(ctx)
 	if err != nil {
@@ -340,6 +353,9 @@ func fingerprintMatches(ctx context.Context, user *User, signature string) (bool
 func sign(key []byte, user *User) string {
 	mac := hmac.New(sha256.New, key)
 	mac.Write([]byte("super-admin|" + strconv.FormatInt(user.ID, 10) + "|" + user.Password))
+	if user.ProtectedByTwoFactor() {
+		mac.Write([]byte("|" + strconv.FormatInt(user.TwoFactorConfirmedAt.Unix(), 10)))
+	}
 
 	return hex.EncodeToString(mac.Sum(nil))
 }

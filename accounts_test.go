@@ -32,6 +32,15 @@ func editorPanel(t *testing.T, httpMethod, httpPath string) (root, editor *larav
 	t.Helper()
 
 	root = signedInPanel(t)
+
+	return root, editorOf(t, root, httpMethod, httpPath)
+}
+
+// editorOf returns a second browser of the panel that root has open, signed in
+// as an admin whose only role allows the given paths.
+func editorOf(t *testing.T, root *laraveltest.Client, httpMethod, httpPath string) *laraveltest.Client {
+	t.Helper()
+
 	form := url.Values{"slug": {"work"}, "name": {"Work"}, "http_path": {httpPath}}
 	if httpMethod != "" {
 		form.Set("http_method[]", httpMethod)
@@ -47,10 +56,10 @@ func editorPanel(t *testing.T, httpMethod, httpPath string) (root, editor *larav
 		"password_confirmation": {"secret-password"}, "roles[]": {id(role.ID)},
 	}).AssertRedirect("/admin/auth/users").AssertSee("Ed Itor").AssertSee("Editor")
 
-	editor = root.NewBrowser()
+	editor := root.NewBrowser()
 	logIn(editor, "editor").AssertRedirect("/admin")
 
-	return root, editor
+	return editor
 }
 
 func TestPermissionsDecideWhichPagesOpen(t *testing.T) {

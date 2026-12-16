@@ -5,9 +5,13 @@ import (
 	"math"
 	"reflect"
 	"time"
+	"uuid"
 
+	"go.laravel.com/date"
+	"go.laravel.com/numeric"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
 )
 
 // dateTimeLayout is what a browser sends for <input type="datetime-local">.
@@ -18,80 +22,72 @@ const (
 	dateTimeSecondsLayout = "2006-01-02T15:04:05"
 )
 
-// bindType returns the plain type a request binds into for f. A model's own
-// type may not bind directly: a time.Time needs an offset that browsers don't
-// send, and a named string type would miss the string rules.
-func bindType(f field) reflect.Type {
-	t := f.Type
-	if f.Nullable {
-		t = t.Elem()
+// fieldRules is validation.FieldRules for a pointer whose type is only known
+// at run time, which rule.Field can't take.
+type fieldRules struct {
+	ptr   any
+	rules []validation.Rule
+	label string
+}
+
+func (f fieldRules) FieldSpec() (ptr any, rules []validation.Rule, label, invalid string) {
+	return f.ptr, f.rules, f.label, ""
+}
+
+// bindType returns the plain type a request binds into for f, shown as the
+// given input. A model's own type may not bind directly: a time.Time needs an
+// offset that browsers don't send, and a named string type would miss the
+// string rules.
+func bindType(f field, input string) reflect.Type {
+	switch input {
+	case "file", "image":
+		return reflect.TypeFor[*web.Upload]()
+	case "checkboxes", "multiselect":
+		return reflect.TypeFor[[]string]()
+	case "select", "radio":
+		return reflect.TypeFor[string]()
+	case "date":
+		return reflect.TypeFor[*date.Date]()
 	}
 
-	var plain reflect.Type
-	switch {
-	case t == timeType, t.Kind() == reflect.String:
-		plain = reflect.TypeFor[string]()
-	case t.Kind() == reflect.Bool:
-		plain = reflect.TypeFor[bool]()
-	case t.Kind() >= reflect.Int && t.Kind() <= reflect.Int64:
-		plain = reflect.TypeFor[int64]()
-	case t.Kind() >= reflect.Uint && t.Kind() <= reflect.Uint64:
-		plain = reflect.TypeFor[uint64]()
-	default:
-		plain = reflect.TypeFor[float64]()
-	}
 	// A plain number binds an empty input as 0, so numbers bind into pointers
 	// and the Required rule rejects the empty ones.
-	if f.Nullable || (f.Input == "number") {
+	t := f.base()
+	switch f.Kind {
+	case numberKind:
+		switch {
+		case t == decimalType:
+			return reflect.TypeFor[*numeric.Decimal]()
+		case t.Kind() >= reflect.Int && t.Kind() <= reflect.Int64:
+			return reflect.TypeFor[*int64]()
+		case f.whole():
+			return reflect.TypeFor[*uint64]()
+		}
+
+		return reflect.TypeFor[*float64]()
+	case dateKind:
+		return reflect.TypeFor[*date.Date]()
+	case uuidKind:
+		return reflect.TypeFor[*uuid.UUID]()
+	}
+
+	plain := reflect.TypeFor[string]()
+	if f.Kind == boolKind {
+		plain = reflect.TypeFor[bool]()
+	}
+	if f.Nullable {
 		return reflect.PointerTo(plain)
 	}
 
 	return plain
 }
 
-// bindRules returns the rules for f, where ptr points at f's value in the
-// bound struct.
-func bindRules(ptr any, f field) validation.FieldRules {
-	var rules []validation.Rule
-	if required(f) {
-		rules = append(rules, rule.Required)
-	}
-
-	switch f.Input {
-	case "text":
-		rules = append(rules, rule.Max(255))
-	case "datetime":
-		rules = append(rules, rule.DateFormat(dateTimeLayout, dateTimeSecondsLayout))
-	case "number":
-		rules = append(rules, rangeRules(f)...)
-	}
-
-	switch p := ptr.(type) {
-	case *string:
-		return rule.Field(p, rules...)
-	case **string:
-		return rule.Field(p, rules...)
-	case **int64:
-		return rule.Field(p, rules...)
-	case **uint64:
-		return rule.Field(p, rules...)
-	case **float64:
-		return rule.Field(p, rules...)
-	case *bool:
-		return rule.Field(p, rules...)
-	case **bool:
-		return rule.Field(p, rules...)
-	}
-
-	panic(fmt.Sprintf("super admin: no rules for a field bound as %T", ptr))
-}
-
 // rangeRules keeps a number inside its Go type, so 300 fails validation on an
 // int8 field rather than being stored as 44.
 func rangeRules(f field) []validation.Rule {
-	t := f.Type
-	if f.Nullable {
-		t = t.Elem()
+	t := f.base()
+	if t == decimalType {
+		return nil
 	}
 	bits := t.Bits()
 
@@ -116,33 +112,65 @@ func modelValue(input reflect.Value, f field) (reflect.Value, error) {
 		input = input.Elem()
 	}
 
-	t := f.Type
-	if f.Nullable {
-		t = t.Elem()
+	value := input
+	if f.base() == timeType {
+		if day, ok := input.Interface().(date.Date); ok {
+			value = reflect.ValueOf(day.In(time.UTC))
+		} else {
+			if input.String() == "" {
+				return reflect.Zero(f.Type), nil
+			}
+			parsed, err := time.Parse(dateTimeLayout, input.String())
+			if err != nil {
+				parsed, err = time.Parse(dateTimeSecondsLayout, input.String())
+			}
+			if err != nil {
+				return reflect.Value{}, fmt.Errorf("super admin: %s: %w", f.Name, err)
+			}
+			value = reflect.ValueOf(parsed)
+		}
 	}
 
-	value := input
-	if t == timeType {
-		if input.String() == "" {
+	return f.wrap(value.Convert(f.base())), nil
+}
+
+// wrap returns a value of the field's base type as the field's own type.
+func (f field) wrap(value reflect.Value) reflect.Value {
+	if !f.Nullable {
+		return value
+	}
+	ptr := reflect.New(f.base())
+	ptr.Elem().Set(value)
+
+	return ptr
+}
+
+// choiceValue converts the texts of the chosen options to the field's type.
+// No choice in a nullable field is nil.
+func choiceValue(f field, texts []string) (reflect.Value, error) {
+	if f.Kind != listKind {
+		if len(texts) == 0 || texts[0] == "" && (f.Nullable || f.Kind != textKind) {
 			return reflect.Zero(f.Type), nil
 		}
-		parsed, err := time.Parse(dateTimeLayout, input.String())
-		if err != nil {
-			parsed, err = time.Parse(dateTimeSecondsLayout, input.String())
-		}
-		if err != nil {
-			return reflect.Value{}, fmt.Errorf("super admin: %s: %w", f.Name, err)
-		}
-		value = reflect.ValueOf(parsed)
-	}
-	value = value.Convert(t)
+		value, err := textValue(f.base(), texts[0])
 
-	if f.Nullable {
-		ptr := reflect.New(t)
-		ptr.Elem().Set(value)
-
-		return ptr, nil
+		return f.wrap(value), err
 	}
 
-	return value, nil
+	if len(texts) == 0 && f.Nullable {
+		return reflect.Zero(f.Type), nil
+	}
+	list := reflect.New(f.base()).Elem()
+	elem, _ := listElem(f.base())
+	items := reflect.MakeSlice(reflect.SliceOf(elem), 0, len(texts))
+	for _, text := range texts {
+		item, err := textValue(elem, text)
+		if err != nil {
+			return reflect.Value{}, err
+		}
+		items = reflect.Append(items, item)
+	}
+	list.Field(0).Set(items)
+
+	return f.wrap(list), nil
 }

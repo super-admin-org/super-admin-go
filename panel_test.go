@@ -13,6 +13,7 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
+	"go.laravel.com/db/mysql"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/hash"
@@ -71,12 +72,23 @@ func createEventsTable(ctx context.Context) error {
 func newPanel(t *testing.T, views fs.FS, with ...laraveltest.Option) *laraveltest.Client {
 	t.Helper()
 
-	options := laravel.Options{
-		Views:      views,
-		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver},
-		Migrations: []db.Migration{{Name: "2026_12_16_000000_create_events_table", Run: createEventsTable}},
-		Packages:   []laravel.Package{admin.New(admin.NewResource[Event]("events", "Events"))},
+	return newPanelWith(t, laravel.Options{
+		Views:    views,
+		Packages: []laravel.Package{admin.New(admin.NewResource[Event]("events", "Events"))},
+	}, with...)
+}
+
+func newPanelWith(t *testing.T, options laravel.Options, with ...laraveltest.Option) *laraveltest.Client {
+	t.Helper()
+
+	// A test database is migrated once for all tests, so every panel has the
+	// same migrations.
+	options.Migrations = []db.Migration{
+		{Name: "2026_12_16_000000_create_events_table", Run: createEventsTable},
+		{Name: "2026_12_16_000001_create_talks_tables", Run: createTalksTables},
+		{Name: "2026_12_16_000002_create_products_tables", Run: createProductsTables},
 	}
+	options.Drivers = []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver}
 	with = append([]laraveltest.Option{
 		laraveltest.Env(map[string]string{
 			"DATABASE_URL":   cmp.Or(os.Getenv("ADMIN_TEST_DATABASE_URL"), "sqlite::memory:"),

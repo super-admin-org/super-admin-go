@@ -12,6 +12,8 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"reflect"
+	"strconv"
 	"strings"
 
 	laravel "go.laravel.com"
@@ -37,17 +39,64 @@ type Config struct {
 	Prefix string
 	// Title is the name shown in the sidebar and the browser tab (ADMIN_TITLE).
 	Title string
+	// UploadDisk is the storage disk that uploads go to unless a field names
+	// another one (ADMIN_UPLOAD_DISK, default "public").
+	UploadDisk string
+	// UploadLimit is the size of the largest form with files that the panel
+	// accepts, in megabytes (ADMIN_UPLOAD_LIMIT, default 16).
+	UploadLimit int64
+	// Template is the look of the panel until an admin chooses another one
+	// (ADMIN_TEMPLATE, default "tailwind-light").
+	Template string
+	// TwoFactor is who needs a code to log in: "off", "optional", or
+	// "required" (ADMIN_TWO_FACTOR, default "optional"). The panel's settings
+	// can change it.
+	TwoFactor string
+	// TwoFactorIssuer is the panel's name in authenticator apps
+	// (ADMIN_TWO_FACTOR_ISSUER, default the panel's title).
+	TwoFactorIssuer string
+	// OperationLog is which requests the operation log keeps: "all",
+	// "changes", or "off" (ADMIN_OPERATION_LOG, default "all"). The panel's
+	// settings can change it.
+	OperationLog string
+
+	// slugs are the slugs of the resources by model, for links between them.
+	slugs map[reflect.Type]string
 }
+
+// slug returns the slug of a model's resource, or "" when it has none.
+func (cfg Config) slug(model reflect.Type) string { return cfg.slugs[model] }
 
 // Admin is the admin panel package. Create it with New.
 type Admin struct {
 	cfg       Config
 	resources []Resource
+	// widgets is nil for the default dashboard.
+	widgets func(r *web.Request) (Widget, error)
+
+	// base is the package's own template, and templates the application's.
+	base      *panelTemplate
+	templates []*panelTemplate
+	log       *ResourceOf[OperationLog]
+	// secrets are the inputs that the operation log leaves out.
+	secrets map[string]bool
 }
 
-// New returns the admin panel with the given resources.
+// New returns the admin panel with the given resources and pages.
 func New(resources ...Resource) *Admin {
 	return &Admin{resources: resources}
+}
+
+// Dashboard replaces the dashboard's cards, which count the rows of every
+// resource, with widgets:
+//
+//	admin.New(posts()).Dashboard(func(r *web.Request) (admin.Widget, error) {
+//		return admin.Text("Welcome, " + admin.CurrentUser(r).Name), nil
+//	})
+func (a *Admin) Dashboard(content func(r *web.Request) (Widget, error)) *Admin {
+	a.widgets = content
+
+	return a
 }
 
 // Register installs the panel's routes, views, assets, migrations, and
@@ -57,15 +106,47 @@ func (a *Admin) Register(app *laravel.Registrar) error {
 	a.cfg = Config{
 		Prefix: strings.Trim(lookup(env, "ADMIN_PREFIX", "admin"), "/"),
 		Title:  lookup(env, "ADMIN_TITLE", "Super Admin"),
+
+		UploadDisk:      lookup(env, "ADMIN_UPLOAD_DISK", "public"),
+		Template:        lookup(env, "ADMIN_TEMPLATE", baseTemplate),
+		TwoFactorIssuer: lookup(env, "ADMIN_TWO_FACTOR_ISSUER", ""),
+	}
+	limit := lookup(env, "ADMIN_UPLOAD_LIMIT", "16")
+	var err error
+	if a.cfg.UploadLimit, err = strconv.ParseInt(limit, 10, 32); err != nil || a.cfg.UploadLimit < 1 {
+		return fmt.Errorf("super admin: ADMIN_UPLOAD_LIMIT is a number of megabytes, such as 16, not %q", limit)
+	}
+	if a.cfg.TwoFactor, err = twoFactorChoice.lookup("ADMIN_TWO_FACTOR", lookup(env, "ADMIN_TWO_FACTOR", "optional")); err != nil {
+		return err
+	}
+	if a.cfg.OperationLog, err = logChoice.lookup("ADMIN_OPERATION_LOG", lookup(env, "ADMIN_OPERATION_LOG", "all")); err != nil {
+		return err
 	}
 
+	a.cfg.slugs = map[reflect.Type]string{}
+	for _, res := range a.resources {
+		if res, ok := res.(modelResource); ok && a.cfg.slugs[res.model()] == "" {
+			a.cfg.slugs[res.model()] = res.Slug()
+		}
+	}
+
+	a.log = a.logs()
+	if err := a.log.check(a.cfg); err != nil {
+		return fmt.Errorf("super admin: %w", err)
+	}
+	a.secrets = map[string]bool{}
 	seen := map[string]bool{}
 	for _, res := range a.resources {
-		if err := res.check(); err != nil {
+		if err := res.check(a.cfg); err != nil {
 			return fmt.Errorf("super admin: %w", err)
 		}
+		if res, ok := res.(modelResource); ok {
+			for _, name := range res.secretInputs() {
+				a.secrets[strings.ToLower(name)] = true
+			}
+		}
 		if seen[res.Slug()] {
-			return fmt.Errorf("super admin: two resources use the slug %q", res.Slug())
+			return fmt.Errorf("super admin: two resources or pages use the slug %q", res.Slug())
 		}
 		seen[res.Slug()] = true
 	}
@@ -79,25 +160,43 @@ func (a *Admin) Register(app *laravel.Registrar) error {
 		return err
 	}
 
-	app.Views("admin", viewFiles)
-	app.Assets("admin", assetFiles)
+	if err := a.registerTemplates(app, viewFiles, assetFiles); err != nil {
+		return fmt.Errorf("super admin: %w", err)
+	}
 	app.ViewFuncs(a.viewFuncs)
 	app.Migrations(migrations.All...)
-	app.Commands(&InstallCommand{admin: a}, &CreateUserCommand{}, &ResetPasswordCommand{})
+	app.Commands(
+		&InstallCommand{admin: a}, &CreateUserCommand{}, &ResetPasswordCommand{},
+		&MenuCommand{admin: a}, &TemplateCommand{admin: a}, &TwoFactorCommand{admin: a},
+	)
 	app.Web(a.routes)
 
 	return nil
 }
 
-func (a *Admin) routes(route *routing.Router, _ *config.Config) {
-	route.Prefix("/" + a.cfg.Prefix).Name("admin.").Group(func(route *routing.Router) {
+func (a *Admin) routes(route *routing.Router, cfg *config.Config) {
+	a.checkDisks(cfg)
+
+	// An upload's size counts in its form, with the other fields.
+	limits := web.Limits{Uploads: a.cfg.UploadLimit << 20}
+	route.Prefix("/" + a.cfg.Prefix).Name("admin.").Limits(limits).Middleware(web.MiddlewareFunc(a.prepare)).Group(func(route *routing.Router) {
 		route.Get("/auth/login", a.showLogin).Name("login")
 		route.Post("/auth/login", a.login).Name("login.attempt")
+		route.Get("/auth/two-factor/challenge", a.showChallenge).Name("two-factor.challenge")
+		route.Post("/auth/two-factor/challenge", a.answerChallenge).Name("two-factor.answer")
 
-		route.Middleware(web.MiddlewareFunc(a.authenticate)).Group(func(route *routing.Router) {
+		route.Middleware(web.MiddlewareFunc(a.authenticate), web.MiddlewareFunc(a.logOperation)).Group(func(route *routing.Router) {
 			route.Post("/auth/logout", a.logout).Name("logout")
 
-			route.Middleware(web.MiddlewareFunc(a.authorize)).Group(func(route *routing.Router) {
+			// Every admin may protect their own account, whatever their
+			// permissions: the panel can require it.
+			route.Get("/auth/two-factor", a.showTwoFactor).Name("two-factor")
+			route.Post("/auth/two-factor", a.beginTwoFactor).Name("two-factor.begin")
+			route.Put("/auth/two-factor", a.confirmTwoFactor).Name("two-factor.confirm")
+			route.Delete("/auth/two-factor", a.disableTwoFactor).Name("two-factor.disable")
+			route.Post("/auth/two-factor/recovery-codes", a.renewRecoveryCodes).Name("two-factor.recovery-codes")
+
+			route.Middleware(web.MiddlewareFunc(a.requireTwoFactor), web.MiddlewareFunc(a.authorize)).Group(func(route *routing.Router) {
 				route.Get("/", a.dashboard).Name("dashboard")
 				route.Get("/auth/setting", a.showSetting).Name("setting")
 				route.Put("/auth/setting", a.saveSetting).Name("setting.update")
@@ -105,6 +204,12 @@ func (a *Admin) routes(route *routing.Router, _ *config.Config) {
 				a.roles().routes(route)
 				a.permissions().routes(route)
 				a.menus().routes(route)
+				a.logRoutes(route)
+				route.Get("/auth/templates", a.showTemplates).Name("auth.templates.index")
+				route.Put("/auth/templates", a.saveTemplate).Name("auth.templates.update")
+				route.Delete("/auth/templates", a.resetTemplate).Name("auth.templates.destroy")
+				route.Get("/auth/panel", a.showPanel).Name("panel")
+				route.Put("/auth/panel", a.savePanel).Name("panel.update")
 
 				for _, res := range a.resources {
 					res.routes(route)
@@ -112,6 +217,24 @@ func (a *Admin) routes(route *routing.Router, _ *config.Config) {
 			})
 		})
 	})
+}
+
+// checkDisks stops the application when an upload would go to a disk that
+// doesn't exist. The disks aren't known before the routes.
+func (a *Admin) checkDisks(cfg *config.Config) {
+	disks := map[string]string{a.cfg.UploadDisk: "ADMIN_UPLOAD_DISK"}
+	for _, res := range a.resources {
+		for _, disk := range res.disks() {
+			if disks[disk] == "" {
+				disks[disk] = fmt.Sprintf("resource %q", res.Slug())
+			}
+		}
+	}
+	for disk, user := range disks {
+		if _, ok := cfg.Filesystems.Disks[disk]; !ok {
+			panic(fmt.Sprintf("super admin: %s uses the storage disk %q, which the application doesn't have", user, disk))
+		}
+	}
 }
 
 func lookup(env *config.Env, name, fallback string) string {

@@ -103,7 +103,7 @@ func assertEqual(t *testing.T, got, want []string) {
 
 func TestAResourceCantUseThePanelsOwnPath(t *testing.T) {
 	for _, slug := range []string{"auth", "auth/users"} {
-		if err := NewResource[Role](slug, "Users").check(); err == nil || !strings.Contains(err.Error(), "choose another slug") {
+		if err := NewResource[Role](slug, "Users").check(Config{}); err == nil || !strings.Contains(err.Error(), "choose another slug") {
 			t.Errorf("check(%q) = %v", slug, err)
 		}
 	}

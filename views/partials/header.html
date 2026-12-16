@@ -1,4 +1,4 @@
-{{/* The top bar: the signed-in admin and the logout button. */}}
+{{/* The top bar: the signed-in admin with the pages of their account. */}}
 <header class="glass-header sticky top-0 z-40 px-4 lg:px-6">
     <div class="flex items-center justify-between h-16">
         <div class="flex items-center gap-3">
@@ -10,13 +10,21 @@
 
         {{with adminUser}}
         <div class="flex items-center gap-3">
-            <a href="{{route "admin.setting"}}" class="hidden sm:block text-sm font-medium text-gray-700 no-underline hover:text-primary-600">{{.Name}}</a>
-            <form method="POST" action="{{route "admin.logout"}}">
-                {{csrfField}}
-                <button type="submit" class="glass-btn glass-btn-secondary text-sm">
-                    <i class="icon-sign-out-alt"></i> Log out
+            <div class="dropdown">
+                <button type="button" id="user-menu" data-sa-toggle="dropdown" aria-expanded="false" class="flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-primary-600">
+                    {{with adminAvatar}}<img src="{{.}}" alt="" class="h-8 w-8 rounded-full object-cover">{{end}}
+                    <span>{{.Name}}</span>
+                    <i class="icon-angle-down text-xs"></i>
                 </button>
-            </form>
+                <div class="dropdown-menu dropdown-menu-end hidden">
+                    <a href="{{route "admin.setting"}}" class="dropdown-item"><i class="icon-user"></i> User setting</a>
+                    <a href="{{route "admin.two-factor"}}" class="dropdown-item"><i class="icon-shield-alt"></i> Two-factor login</a>
+                    <form method="POST" action="{{route "admin.logout"}}">
+                        {{csrfField}}
+                        <button type="submit" class="dropdown-item w-full text-left"><i class="icon-sign-out-alt"></i> Log out</button>
+                    </form>
+                </div>
+            </div>
         </div>
         {{end}}
     </div>

@@ -1,4 +1,4 @@
-{{/* A resource's create or edit form. Receives an admin.formPage: Title, Slug, ID (nil when creating), Fields. */}}
+{{/* A resource's create or edit form. Receives an admin.formPage: Title, Slug, ID (nil when creating), Fields, Viewable (whether the row has a detail page). */}}
 {{template "admin::layout" .}}
 
 {{define "title"}}{{.Title}} | {{adminTitle}}{{end}}
@@ -7,10 +7,18 @@
 <div class="glass-card">
     <div class="flex items-center justify-between px-5 py-3 border-b border-gray-200/30">
         <h3 class="text-sm font-semibold text-gray-700">{{if .ID}}Edit{{else}}New{{end}} · {{.Title}}</h3>
-        <a href="{{route (print "admin." .Slug ".index")}}" class="glass-btn glass-btn-secondary text-sm"><i class="icon-list"></i> List</a>
+        <div class="flex items-center gap-2">
+            {{if .Viewable}}
+            {{$show := route (print "admin." .Slug ".show") "id" .ID}}
+            {{if adminCan "GET" $show}}<a href="{{$show}}" class="glass-btn glass-btn-secondary text-sm"><i class="icon-eye"></i> View</a>{{end}}
+            {{end}}
+            <a href="{{route (print "admin." .Slug ".index")}}" class="glass-btn glass-btn-secondary text-sm"><i class="icon-list"></i> List</a>
+        </div>
     </div>
 
-    <form method="POST" action="{{if .ID}}{{route (print "admin." .Slug ".update") "id" .ID}}{{else}}{{route (print "admin." .Slug ".store")}}{{end}}" class="p-5 space-y-4">
+    {{with error "_form"}}<div class="glass-alert-danger mx-5 mt-5" role="alert">{{.}}</div>{{end}}
+
+    <form method="POST"{{if .Uploads}} enctype="multipart/form-data"{{end}} action="{{if .ID}}{{route (print "admin." .Slug ".update") "id" .ID}}{{else}}{{route (print "admin." .Slug ".store")}}{{end}}" class="p-5 space-y-4">
         {{csrfField}}
         {{if .ID}}{{methodField "PUT"}}{{end}}
 

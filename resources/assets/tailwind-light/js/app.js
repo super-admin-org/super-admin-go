@@ -900,8 +900,62 @@ if (typeof window.bootstrap === 'undefined') {
 /* Boot                                                                 */
 /* -------------------------------------------------------------------- */
 
+/** The list page: row checkboxes, the selection bar, and clean filter URLs. */
+function initGrids() {
+  document.querySelectorAll('[data-grid]').forEach((grid) => {
+    const boxes = Array.from(grid.querySelectorAll('[data-grid-select]'));
+    const all = grid.querySelector('[data-grid-select-all]');
+    const bar = grid.querySelector('[data-grid-selection]');
+    const chosen = () => boxes.filter((box) => box.checked);
+    const refresh = () => {
+      const count = chosen().length;
+      boxes.forEach((box) => box.closest('tr').classList.toggle('selected', box.checked));
+      if (all) {
+        all.checked = count > 0 && count === boxes.length;
+        all.indeterminate = count > 0 && count < boxes.length;
+      }
+      if (bar) {
+        bar.classList.toggle('hidden', count === 0);
+        bar.querySelector('[data-grid-count]').textContent = count;
+      }
+    };
+
+    boxes.forEach((box) => box.addEventListener('change', refresh));
+    if (all) {
+      all.addEventListener('change', () => {
+        boxes.forEach((box) => (box.checked = all.checked));
+        refresh();
+      });
+    }
+
+    const exportLink = grid.querySelector('[data-grid-export]');
+    if (exportLink) {
+      const base = exportLink.getAttribute('href');
+      exportLink.addEventListener('click', () => {
+        const ids = chosen().map((box) => `ids[]=${encodeURIComponent(box.value)}`);
+        exportLink.href = [base, ...ids].join('&');
+      });
+    }
+
+    // Leave empty inputs out of the URL.
+    const form = grid.querySelector('[data-grid-form]');
+    if (form) {
+      form.addEventListener('formdata', (e) => {
+        const entries = Array.from(e.formData.entries());
+        new Set(entries.map(([name]) => name)).forEach((name) => e.formData.delete(name));
+        entries.filter(([, value]) => value !== '').forEach(([name, value]) => e.formData.append(name, value));
+      });
+    }
+
+    // The browser restores checked boxes when the admin comes back to the page.
+    refresh();
+    window.addEventListener('pageshow', refresh);
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   SuperAdminUI.init();
+  initGrids();
   SuperAdminUI.updateSidebarActive();
 
   const totop = document.getElementById('totop');

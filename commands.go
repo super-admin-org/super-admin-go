@@ -1,11 +1,15 @@
 package admin
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"flag"
 	"fmt"
+	"strings"
 	"unicode/utf8"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/console"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
@@ -50,12 +54,12 @@ func (c *InstallCommand) Run(ctx context.Context, out *console.Console) error {
 		if err != nil {
 			return err
 		}
-		if created == 0 {
+		if len(created) == 0 {
 			out.Info("The menu already has items.")
 
 			return nil
 		}
-		out.Successf("Created %d menu items.", created)
+		out.Successf("Created %d menu items.", len(created))
 
 		return nil
 	})
@@ -263,6 +267,197 @@ func (*ResetPasswordCommand) Run(ctx context.Context, out *console.Console) erro
 		return err
 	}
 	out.Successf("Changed the password of %s.", user.Username)
+
+	return nil
+}
+
+// MenuCommand adds the pages that the menu lacks.
+type MenuCommand struct {
+	admin *Admin
+}
+
+// Name returns the command's name.
+func (*MenuCommand) Name() string { return "admin:menu" }
+
+// Description returns the command's summary.
+func (*MenuCommand) Description() string {
+	return "Add the resources and pages that are missing from the menu"
+}
+
+// Run adds the missing items at the end and leaves the others as they are.
+func (c *MenuCommand) Run(ctx context.Context, out *console.Console) error {
+	if err := requireTables(ctx); err != nil {
+		return err
+	}
+
+	var created []string
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		rows, err := menuRows(ctx)
+		if err != nil {
+			return err
+		}
+		created, err = c.admin.fillMenu(ctx, rows, true)
+
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if len(created) == 0 {
+		out.Info("The menu already links to every page.")
+
+		return nil
+	}
+	out.Successf("Added to the menu: %s.", strings.Join(created, ", "))
+
+	return nil
+}
+
+// TemplateCommand lists the panel's templates and switches between them.
+type TemplateCommand struct {
+	admin *Admin
+	reset bool
+}
+
+// Name returns the command's name.
+func (*TemplateCommand) Name() string { return "admin:template" }
+
+// Description returns the command's summary.
+func (*TemplateCommand) Description() string { return "List the panel's templates, or switch to one" }
+
+// Arguments returns the command's arguments.
+func (*TemplateCommand) Arguments() []laravel.Argument {
+	return []laravel.Argument{{Name: "name", Description: "The template to switch to"}}
+}
+
+// Flags adds the command's options.
+func (c *TemplateCommand) Flags(flags *flag.FlagSet) {
+	flags.BoolVar(&c.reset, "reset", false, "Return to the template of ADMIN_TEMPLATE")
+}
+
+// Run lists the templates when it gets no name.
+func (c *TemplateCommand) Run(ctx context.Context, out *console.Console) error {
+	if err := requireTables(ctx); err != nil {
+		return err
+	}
+
+	a := c.admin
+	if c.reset {
+		if err := saveSetting(ctx, templateSetting, ""); err != nil {
+			return err
+		}
+		out.Successf("Template reset to %s.", a.cfg.Template)
+
+		return nil
+	}
+	if len(out.Args) > 0 {
+		chosen := a.findTemplate(out.Args[0])
+		if chosen == nil {
+			return fmt.Errorf("there is no template %q: run `laravel admin:template` for the list", out.Args[0])
+		}
+		if err := saveSetting(ctx, templateSetting, chosen.Name); err != nil {
+			return err
+		}
+		out.Successf("Template switched to %s.", chosen.Name)
+
+		return nil
+	}
+
+	active := a.template(ctx)
+	var rows [][]string
+	for _, t := range a.allTemplates() {
+		status := ""
+		if t == active {
+			status = "active"
+		}
+		rows = append(rows, []string{t.Name, t.Label, t.Framework, status})
+	}
+
+	out.Table([]string{"Name", "Label", "Framework", "Status"}, rows)
+
+	return nil
+}
+
+// TwoFactorCommand shows and changes who needs a code to log in.
+type TwoFactorCommand struct {
+	admin   *Admin
+	mode    string
+	reset   bool
+	disable string
+}
+
+// Name returns the command's name.
+func (*TwoFactorCommand) Name() string { return "admin:two-factor" }
+
+// Description returns the command's summary.
+func (*TwoFactorCommand) Description() string {
+	return "Show two-factor login, change its mode, or reset an account that lost its phone"
+}
+
+// Flags adds the command's options.
+func (c *TwoFactorCommand) Flags(flags *flag.FlagSet) {
+	flags.StringVar(&c.mode, "mode", "", "Set the mode: off, optional, or required")
+	flags.BoolVar(&c.reset, "reset", false, "Return to the mode of ADMIN_TWO_FACTOR")
+	flags.StringVar(&c.disable, "disable", "", "Turn two-factor login off for the account with this username")
+}
+
+// Run shows the mode and the accounts unless an option changes something.
+func (c *TwoFactorCommand) Run(ctx context.Context, out *console.Console) error {
+	if err := requireTables(ctx); err != nil {
+		return err
+	}
+
+	switch {
+	case c.disable != "":
+		user, err := model.Query[User]().WhereEq("username", c.disable).First(ctx)
+		if db.IsNotFound(err) {
+			return fmt.Errorf("there is no admin account %q", c.disable)
+		}
+		if err != nil {
+			return err
+		}
+		if err := model.Update(ctx, &user, withoutTwoFactor()); err != nil {
+			return err
+		}
+		out.Successf("Turned two-factor login off for %s.", user.Username)
+
+		return nil
+	case c.reset:
+		c.mode = ""
+	case c.mode == "":
+		return c.status(ctx, out)
+	case !twoFactorChoice.has(c.mode):
+		return fmt.Errorf("the mode is %s, not %q", strings.Join(twoFactorChoice.values(), ", "), c.mode)
+	}
+	if err := saveSetting(ctx, twoFactorSetting, c.mode); err != nil {
+		return err
+	}
+	out.Successf("Two-factor login is now %s.", cmp.Or(c.mode, c.admin.cfg.TwoFactor))
+
+	return nil
+}
+
+func (c *TwoFactorCommand) status(ctx context.Context, out *console.Console) error {
+	mode, err := c.admin.twoFactorMode(ctx)
+	if err != nil {
+		return err
+	}
+	out.Infof("Two-factor login is %s.", mode)
+
+	users, err := model.Query[User]().OrderBy("id").Get(ctx)
+	if err != nil {
+		return err
+	}
+	rows := make([][]string, len(users))
+	for i, user := range users {
+		status := "off"
+		if user.ProtectedByTwoFactor() {
+			status = "on"
+		}
+		rows[i] = []string{user.Username, user.Name, status}
+	}
+
+	out.Table([]string{"Username", "Name", "Two-factor"}, rows)
 
 	return nil
 }

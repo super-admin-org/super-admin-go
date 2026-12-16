@@ -7,7 +7,9 @@
     <meta name="csrf-token" content="{{csrfToken}}">
     <title>{{block "title" .}}{{adminTitle}}{{end}}</title>
     <link rel="stylesheet" href="{{vendorAsset "admin" "super-admin.css"}}">
+    {{range adminStyles}}<link rel="stylesheet" href="{{.}}">{{end}}
     <script src="{{vendorAsset "admin" "super-admin-js.js"}}" defer></script>
+    {{range adminScripts}}<script src="{{.}}" defer></script>{{end}}
 </head>
 <body class="glass-bg antialiased">
     <div class="flex">

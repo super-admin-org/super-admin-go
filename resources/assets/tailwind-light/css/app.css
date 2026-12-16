@@ -2367,3 +2367,14 @@ body.sidebar-collapsed #sidebar nav span {
 
 /* --- Form rows: no extra gap under the field (rows are separated by the parent's divider) --- */
 .form-group.row { margin-bottom: 0; }
+
+/* --- Widgets and detail pages of the Go edition --- */
+.show-field:has(dd img) { align-items: flex-start; }
+@media (max-width: 640px) { .show-panel .show-field { padding-inline: 1.25rem; } .show-panel .show-field-label { width: 6.5rem; } }
+.show-divider { height: 0.5rem; background: rgba(241, 245, 249, 0.6); }
+.widget-box-body { padding: 1rem 1.25rem; }
+.widget-box-body:has(> .widget-table:only-child) { padding: 0; }
+.widget-box > summary { list-style: none; }
+.widget-box > summary::-webkit-details-marker { display: none; }
+.widget-box > summary i { transition: transform 0.15s ease; }
+.widget-box[open] > summary i { transform: rotate(180deg); }
