@@ -18,9 +18,8 @@ type section[T any] struct {
 	with    []string
 	headers []string
 	id      func(item T) int64
-	// rows lists every item in the order to show. When it is nil, the list is
-	// paginated by ID.
-	rows   func(ctx context.Context) ([]T, error)
+	// list replaces the table of items with another page.
+	list   func(r *web.Request) *web.Response
 	cells  func(item T) []gridCell
 	fields func(ctx context.Context, item *T) ([]formField, error)
 	// save validates the request and writes it to item, which has no ID yet
@@ -50,22 +49,15 @@ func (s section[T]) routes(route *routing.Router) {
 func (s section[T]) slug() string { return "auth." + s.name }
 
 func (s section[T]) index(r *web.Request) *web.Response {
-	data := gridPage{Title: s.title, Slug: s.slug(), Headers: textHeaders(s.headers)}
-	var items []T
-	if s.rows != nil {
-		all, err := s.rows(r)
-		if err != nil {
-			return web.Fail(err)
-		}
-		items, data.Total = all, len(all)
-	} else {
-		page, err := model.Query[T]().With(s.with...).OrderBy("id").Paginate(r, r.Page(20))
-		if err != nil {
-			return web.Fail(err)
-		}
-		items, data.Total, data.Paginator = page.Items(), page.Total(), page
+	if s.list != nil {
+		return s.list(r)
 	}
-	for _, item := range items {
+	page, err := model.Query[T]().With(s.with...).OrderBy("id").Paginate(r, r.Page(20))
+	if err != nil {
+		return web.Fail(err)
+	}
+	data := gridPage{Title: s.title, Slug: s.slug(), Headers: textHeaders(s.headers), Total: page.Total(), Paginator: page}
+	for _, item := range page.Items() {
 		data.Rows = append(data.Rows, gridRow{ID: s.id(item), Cells: s.cells(item), Locked: s.isLocked(r, item)})
 	}
 

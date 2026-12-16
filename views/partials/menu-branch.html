@@ -1,0 +1,23 @@
+{{/* One item of the tree on the menu page, with the items below it. Receives an admin.menuBranch: ID, Title, Icon, URL, Children. */}}
+<li class="dd-item" data-id="{{.ID}}">
+    <div class="dd-handle">
+        <span class="dd-content">
+            <i class="{{.Icon}}"></i>
+            <strong>{{.Title}}</strong>
+            {{with .URL}}<a href="{{.}}" class="dd-nodrag">{{.}}</a>{{end}}
+        </span>
+        <span class="dd-actions dd-nodrag">
+            {{$edit := route "admin.auth.menu.edit" "id" .ID}}
+            {{if adminCan "GET" $edit}}<a href="{{$edit}}" class="dd-action-btn dd-action-edit" title="Edit"><i class="icon-edit"></i><span class="sr-only">Edit {{.Title}}</span></a>{{end}}
+            {{$destroy := route "admin.auth.menu.destroy" "id" .ID}}
+            {{if adminCan "DELETE" $destroy}}
+            <form method="POST" action="{{$destroy}}" onsubmit="return confirm({{if .Children}}'Delete this item and everything below it?'{{else}}'Delete this item?'{{end}})">
+                {{csrfField}}
+                {{methodField "DELETE"}}
+                <button type="submit" class="dd-action-btn dd-action-delete" title="Delete"><i class="icon-trash"></i><span class="sr-only">Delete {{.Title}}</span></button>
+            </form>
+            {{end}}
+        </span>
+    </div>
+    <ol class="dd-list">{{range .Children}}{{template "admin::partials.menu-branch" .}}{{end}}</ol>
+</li>

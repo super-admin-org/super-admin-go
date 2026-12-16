@@ -44,6 +44,12 @@
                     <label class="flex items-center gap-2 text-sm text-gray-700"><input type="radio" name="{{$.Name}}" value="{{.Value}}"{{if checked $.Name .Value $.Value}} checked{{end}}> {{.Label}}</label>
                 {{end}}
             </div>
+        {{else if eq .Input "icon"}}
+            <div class="relative flex max-w-xs" data-icon-picker>
+                <span class="inline-flex w-11 shrink-0 items-center justify-center rounded-l-lg border border-r-0 border-gray-300 bg-gray-50 text-gray-600"><i class="{{old .Name .Value}}" data-icon-preview></i></span>
+                <input type="text" id="{{.Name}}" name="{{.Name}}" value="{{old .Name .Value}}" autocomplete="off"{{with .Placeholder}} placeholder="{{.}}"{{end}} class="glass-input w-full" style="border-top-left-radius: 0; border-bottom-left-radius: 0">
+            </div>
+            <script src="{{vendorAsset "admin" "super-admin-icon-picker.js"}}" defer></script>
         {{else if eq .Input "multiselect"}}
             {{/* As with the boxes below, the browser sends nothing when nothing is chosen. */}}
             {{$current := .Value}}{{if errors}}{{$current = ""}}{{end}}

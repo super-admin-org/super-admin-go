@@ -1607,6 +1607,26 @@ body.sidebar-collapsed #sidebar nav span {
   margin-right: 0;
 }
 
+/* The empty list below an item, where another item can be dropped */
+.dd-item > .dd-list:empty {
+  min-height: 0.25rem;
+}
+
+/* The place an item would move to */
+.dd-ghost > .dd-handle {
+  background: rgba(219, 234, 254, 0.6);
+  border: 2px dashed rgba(96, 165, 250, 0.6);
+}
+
+/* For admins who may not move the items */
+.dd-fixed .dd-handle {
+  cursor: default;
+}
+
+.dd-fixed .dd-handle::before {
+  display: none;
+}
+
 /* --- Icon Picker Dropdown --- */
 /* Parent container needs position relative for absolute dropdown */
 .form-group:has(.iconpicker-dropdown),
@@ -1694,6 +1714,22 @@ body.sidebar-collapsed #sidebar nav span {
 
 .iconpicker-dropdown ul li.hidden {
   display: none;
+}
+
+/* A hidden list must not widen the page on a phone */
+[data-icon-picker] .iconpicker-dropdown:not(.show) {
+  display: none;
+}
+
+@media (max-width: 480px) {
+  [data-icon-picker] .iconpicker-dropdown {
+    left: 0;
+    max-width: 100%;
+  }
+
+  [data-icon-picker] .iconpicker-dropdown ul {
+    width: 100%;
+  }
 }
 
 

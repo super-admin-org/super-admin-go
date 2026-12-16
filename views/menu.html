@@ -1,0 +1,60 @@
+{{/* The menu page. Receives an admin.menuPage: Title, Slug, Items (ID, Title, Icon, URL, Children), Fields (the form for a new item). */}}
+{{template "admin::layout" .}}
+
+{{define "title"}}{{.Title}} | {{adminTitle}}{{end}}
+
+{{define "content"}}
+{{$index := route "admin.auth.menu.index"}}
+{{$store := route "admin.auth.menu.store"}}
+{{$movable := adminCan "PUT" $index}}
+<div class="mb-5">
+    <h1 class="text-2xl font-bold text-gray-800">{{.Title}}</h1>
+    <p class="text-sm text-gray-500">List</p>
+</div>
+
+{{with error "_order"}}<div class="glass-alert-danger mb-4" role="alert">{{.}}</div>{{end}}
+
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+    <div class="glass-card min-w-0" data-menu-tree>
+        <div class="flex flex-wrap items-center gap-2 px-5 py-3 border-b border-gray-200/30">
+            <button type="button" class="glass-btn glass-btn-primary text-sm" data-menu-expand><i class="icon-plus-square"></i> Expand</button>
+            <button type="button" class="glass-btn glass-btn-secondary text-sm" data-menu-collapse><i class="icon-minus-square"></i> Collapse</button>
+            {{if $movable}}
+            <form method="POST" action="{{route "admin.auth.menu.order"}}" data-menu-save>
+                {{csrfField}}
+                {{methodField "PUT"}}
+                <input type="hidden" name="_order">
+                <button type="submit" class="glass-btn glass-btn-primary text-sm"><i class="icon-save"></i> Save</button>
+            </form>
+            {{end}}
+            <a href="{{$index}}" class="glass-btn glass-btn-secondary text-sm"><i class="icon-sync-alt"></i> Refresh</a>
+        </div>
+
+        <div class="p-4">
+            <div class="dd{{if not $movable}} dd-fixed{{end}}">
+                <ol class="dd-list">
+                    {{range .Items}}{{template "admin::partials.menu-branch" .}}{{end}}
+                </ol>
+                {{if not .Items}}<p class="py-8 text-center text-sm text-gray-400">No items yet.</p>{{end}}
+            </div>
+        </div>
+    </div>
+
+    {{if adminCan "POST" $store}}
+    <div class="glass-card min-w-0">
+        <div class="px-5 py-3 border-b border-gray-200/30">
+            <h3 class="text-sm font-semibold text-gray-700">New</h3>
+        </div>
+        <form method="POST" action="{{$store}}" class="p-5 space-y-4">
+            {{csrfField}}
+            {{range .Fields}}{{template "admin::partials.field" .}}{{end}}
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="reset" class="glass-btn glass-btn-secondary">Reset</button>
+                <button type="submit" class="glass-btn glass-btn-primary">Submit</button>
+            </div>
+        </form>
+    </div>
+    {{end}}
+</div>
+<script src="{{vendorAsset "admin" "super-admin-tree.js"}}" defer></script>
+{{end}}

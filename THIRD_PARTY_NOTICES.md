@@ -43,6 +43,34 @@ Awesome, nor vice versa. **Please do not use brand logos for any purpose except
 to represent the company, product, or service to which they refer.**
 ```
 
+## SortableJS
+
+`resources/assets/sortablejs/Sortable.min.js`, which `dist/super-admin-tree.js` includes, is [SortableJS](https://github.com/SortableJS/Sortable) 1.13.0, under the MIT license:
+
+```text
+MIT License
+
+Copyright (c) 2019 All contributors to Sortable
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## Tailwind CSS and @tailwindcss/forms
 
 `dist/super-admin.css` includes the base styles of [Tailwind CSS](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) and [@tailwindcss/forms](https://github.com/tailwindlabs/tailwindcss-forms/blob/main/LICENSE), both under the MIT license, copyright (c) Tailwind Labs, Inc.

@@ -15,6 +15,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/laraveltest"
 
+	admin "github.com/super-admin-org/super-admin-go"
 	"github.com/super-admin-org/super-admin-go/extensions/logviewer"
 	"github.com/super-admin-org/super-admin-go/internal/paneltest"
 )
@@ -22,7 +23,7 @@ import (
 var today = "laravel-" + time.Now().Format(time.DateOnly) + ".log"
 
 // openLogs starts a panel whose application has the files in storage/logs.
-func openLogs(t *testing.T, files map[string]string) (*laraveltest.Client, string) {
+func openLogs(t *testing.T, files map[string]string, extension ...admin.Extension) (*laraveltest.Client, string) {
 	t.Helper()
 
 	base := t.TempDir()
@@ -35,7 +36,10 @@ func openLogs(t *testing.T, files map[string]string) (*laraveltest.Client, strin
 			t.Fatal(err)
 		}
 	}
-	client := paneltest.New(t, laravel.Options{}, map[string]string{"APP_BASE_PATH": base, "LOG_CHANNEL": "stderr,daily"}, logviewer.New())
+	if len(extension) == 0 {
+		extension = []admin.Extension{logviewer.New()}
+	}
+	client := paneltest.New(t, laravel.Options{}, map[string]string{"APP_BASE_PATH": base, "LOG_CHANNEL": "stderr,daily"}, extension...)
 
 	return client, dir
 }
@@ -94,7 +98,7 @@ func TestTheLogViewerShowsTheLatestFileAndEntriesFirst(t *testing.T) {
 
 	page := client.Get("/admin/logs").AssertOK().AssertTitle("Log viewer | Super Admin").AssertSee("old.log").AssertSee("plain <text>").
 		AssertSee("2026-02-01 10:00:00 +06:00").AssertDontSee("ancient").AssertDontSee("notes.txt").AssertDontSee("daily channel").AssertDontSee("Older <")
-	body := string(page.Body)
+	_, body, _ := strings.Cut(string(page.Body), `id="entries"`)
 	if strings.Index(body, "second") > strings.Index(body, "plain &lt;text&gt;") || strings.Index(body, "plain &lt;text&gt;") > strings.Index(body, "first") {
 		t.Error("the entries aren't in order")
 	}
@@ -144,6 +148,47 @@ func TestTheLogViewerSearchesAndPages(t *testing.T) {
 	client.Get("/admin/logs/x.log?before=99999999").AssertOK().AssertSee("Entry 119.")
 	client.Get("/admin/logs/x.log?before=-1").AssertNotFound()
 	client.Get("/admin/logs/x.log?before=x").AssertNotFound()
+}
+
+func TestTheSummaryExplainsTheErrors(t *testing.T) {
+	var text strings.Builder
+	for i := range 3 {
+		fmt.Fprintf(&text, "time=2026-02-01T10:00:0%dZ level=ERROR msg=\"SQL logic error: no such table: <posts> (1) (SQL: select * from posts where id = ?)\" method=GET path=/posts/%d type=*db.QueryError request_id=r%d\n", i, i, i)
+	}
+	text.WriteString("time=2026-02-01T10:00:04Z level=WARN msg=\"Courier API: Closed\"\n")
+	for i := range 60 {
+		fmt.Fprintf(&text, "time=2026-02-01T10:00:05Z level=INFO msg=\"GET /posts/%d 200\" status=200\n", i)
+	}
+	files := map[string]string{"x.log": text.String(), "quiet.log": "time=2026-02-01T10:00:00Z level=INFO msg=fine\n", "plain.log": "hello\n", "empty.log": ""}
+	client, _ := openLogs(t, files, logviewer.New().Suggest("courier api", logviewer.Fix{Title: "The courier is closed", Cause: "It's Friday.", Steps: []string{"Wait <a day>."}, Commands: []string{"go home"}}))
+
+	page := client.Get("/admin/logs/x.log").AssertOK().
+		AssertSee("whole file").AssertSee("4 errors and warnings in 2 different issues.").
+		AssertSeeHTML(`/admin/logs/x.log?level=error#entries`).AssertSee("all 64").AssertSee("error 3").AssertSee("warning 1").AssertSee("info 60").AssertDontSee("debug 0").
+		AssertSee("A table is missing").AssertSee("laravel migrate:status").AssertSee("GET /posts/2").AssertSee("select * from posts where id = ?").AssertSee("The latest of 3 entries.").
+		AssertSee("The courier is closed").AssertSee("Wait <a day>.").AssertSee("go home").AssertDontSee("general advice").
+		AssertSee("Info and debug activity: 1 message")
+	if body := string(page.Body); strings.Contains(body, "<posts>") || strings.Index(body, "A table is missing") > strings.Index(body, "The courier is closed") {
+		t.Error("the issues aren't escaped or in order")
+	}
+
+	// The summary stays while the list is filtered, but not on older pages.
+	client.Get("/admin/logs/x.log?level=info").AssertOK().AssertSee("A table is missing").AssertSeeHTML(`aria-current="true">info 60`)
+	client.Get("/admin/logs/x.log?before=200").AssertOK().AssertDontSee("How to fix").AssertDontSee("Summary")
+
+	client.Get("/admin/logs/quiet.log").AssertOK().AssertSee("No errors or warnings.").AssertDontSee("How to fix")
+	client.Get("/admin/logs/plain.log").AssertOK().AssertDontSee("Summary")
+	client.Get("/admin/logs/empty.log").AssertOK().AssertDontSee("Summary").AssertSee("No entries.")
+
+	client, _ = openLogs(t, files, logviewer.New().WithoutSummary())
+	client.Get("/admin/logs/x.log?level=warning").AssertOK().AssertDontSee("Summary").AssertSee("Courier API: Closed")
+}
+
+func TestAWrongPatternStopsTheApplication(t *testing.T) {
+	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{admin.New().Extend(logviewer.New().Suggest("(", logviewer.Fix{Title: "Broken"}))}})
+	if err == nil || !strings.Contains(err.Error(), `the pattern of the suggestion "Broken"`) {
+		t.Errorf("err = %v", err)
+	}
 }
 
 func TestTheLogViewerStaysInItsFolder(t *testing.T) {

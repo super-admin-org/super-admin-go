@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/hash"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	admin "github.com/super-admin-org/super-admin-go"
 )
@@ -243,6 +244,87 @@ func TestMenuItemsAreEditedAsATree(t *testing.T) {
 	// Deleting a group deletes what is below it: 4 pages and the deep link.
 	root.Delete(page).AssertRedirect("/admin/auth/menu")
 	root.AssertDatabaseCount("admin_menu", 2).AssertDatabaseEmpty("admin_role_menu")
+}
+
+func TestMenuItemsAreMovedByDragging(t *testing.T) {
+	root := signedInPanel(t)
+	group := find[admin.Menu](t, root, "title", "Admin")
+	dashboard := find[admin.Menu](t, root, "title", "Dashboard")
+	users := find[admin.Menu](t, root, "title", "Users")
+	roles := find[admin.Menu](t, root, "title", "Roles")
+	save := func(order string) *webtest.Response {
+		return root.From("/admin/auth/menu").Put("/admin/auth/menu", url.Values{"_order": {order}})
+	}
+
+	root.Get("/admin/auth/menu").AssertOK().AssertSeeHTML(fmt.Sprintf(`data-id="%d"`, users.ID))
+	save(fmt.Sprintf(`[{"id":%d,"children":[{"id":%d,"children":[{"id":%d}]}]},{"id":%d,"children":[]}]`, group.ID, roles.ID, users.ID, dashboard.ID)).
+		AssertRedirect("/admin/auth/menu").AssertSee("Menu order saved.")
+	for _, want := range []db.Values{
+		{"id": group.ID, "parent_id": 0, "order": 1},
+		{"id": roles.ID, "parent_id": group.ID, "order": 2},
+		{"id": users.ID, "parent_id": roles.ID, "order": 3},
+		{"id": dashboard.ID, "parent_id": 0, "order": 4},
+	} {
+		root.AssertDatabaseHas("admin_menu", want)
+	}
+
+	// Nothing moves when a part of the order is wrong.
+	for _, order := range []string{
+		"", "nonsense",
+		fmt.Sprintf(`[{"id":%d},{"id":999}]`, dashboard.ID),
+		fmt.Sprintf(`[{"id":%d,"children":[{"id":%d}]}]`, dashboard.ID, dashboard.ID),
+	} {
+		save(order).AssertInvalid("_order")
+	}
+	root.AssertDatabaseHas("admin_menu", db.Values{"id": dashboard.ID, "parent_id": 0, "order": 4})
+}
+
+func TestTheMenuPageShowsLostItems(t *testing.T) {
+	root := signedInPanel(t)
+	dashboard := find[admin.Menu](t, root, "title", "Dashboard")
+	lost := []db.Values{
+		{"id": 901, "parent_id": 900, "title": "Lost", "icon": "icon-bars"},
+		{"id": 902, "parent_id": 903, "title": "One", "icon": "icon-bars"},
+		{"id": 903, "parent_id": 902, "title": "Two", "icon": "icon-bars"},
+	}
+	for _, values := range lost {
+		if err := db.Table("admin_menu").Insert(root.Context(), values); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	page := root.Get("/admin/auth/menu").AssertOK()
+	for _, item := range []int64{dashboard.ID, 901, 902, 903} {
+		page.AssertSeeHTML(fmt.Sprintf(`data-id="%d"`, item))
+	}
+}
+
+func TestAMenuItemNeedsAPermission(t *testing.T) {
+	root, editor := editorPanel(t, "", "*")
+	form := url.Values{"parent_id": {"0"}, "title": {"Vault"}, "icon": {"icon-lock"}, "uri": {"vault"}}
+
+	form.Set("permission", "missing")
+	root.Post("/admin/auth/menu", form).AssertInvalid("permission")
+	form.Set("permission", "auth.setting")
+	root.Post("/admin/auth/menu", form).AssertRedirect("/admin/auth/menu")
+	item := find[admin.Menu](t, root, "title", "Vault")
+	root.Get("/admin").AssertSee("Vault")
+	editor.Get("/admin").AssertDontSee("Vault")
+
+	// Saving without an order keeps it.
+	form.Set("permission", "")
+	root.Put("/admin/auth/menu/"+id(item.ID), form).AssertRedirect("/admin/auth/menu")
+	root.AssertDatabaseHas("admin_menu", db.Values{"id": item.ID, "order": item.Order})
+	editor.Get("/admin").AssertSee("Vault")
+}
+
+func TestTheMenuPageShowsOnlyWhatTheAdminMayDo(t *testing.T) {
+	root, editor := editorPanel(t, "GET", "*")
+
+	root.Get("/admin/auth/menu").AssertSeeHTML("data-menu-save").AssertSeeHTML("dd-action-delete").AssertSee("Submit")
+	editor.Get("/admin/auth/menu").AssertOK().
+		AssertDontSeeHTML("data-menu-save").AssertDontSeeHTML("dd-action-delete").AssertDontSee("Submit")
+	editor.Put("/admin/auth/menu", url.Values{"_order": {"[]"}}).AssertForbidden()
 }
 
 func TestAdminsChangeTheirOwnPassword(t *testing.T) {

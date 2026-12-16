@@ -23,6 +23,7 @@ The first release, for Laravel for Go 0.3 (`go.laravel.com v0.3.0`) and Go 1.27.
 
 - Admin login with its own accounts and session keys, separate from the application's login, with "Remember me" and a limit on failed logins. Changing the password ends the account's other sessions.
 - Pages for users, roles, permissions and the menu. Permissions decide which pages an account opens, with the same rules as the PHP edition, and the menu and the buttons show only what the admin may use.
+- The menu page shows the menu as a tree. Admins drag items to another place or below another item, and choose icons from a list.
 - Two-factor login with an authenticator app and recovery codes: off, optional, or required for everyone.
 - Operation log of the admins' requests, with search, filters and export. Passwords, tokens and other secrets are left out.
 
@@ -35,7 +36,7 @@ The first release, for Laravel for Go 0.3 (`go.laravel.com v0.3.0`) and Go 1.27.
 ### Extensions
 
 - `Admin.Extend` installs an `Extension`, which adds menu items, permissions, routes, resources, views and assets.
-- `extensions/logviewer` reads, searches, downloads and deletes the application's log files.
+- `extensions/logviewer` reads, searches, downloads and deletes the application's log files. Its summary counts the levels, puts equal errors together, and suggests how to solve them. `Suggest` adds your own advice.
 - `extensions/scheduling` lists the scheduled tasks with their next and last runs. `AllowRun` adds a button that runs a console command.
 
 ### Commands and settings

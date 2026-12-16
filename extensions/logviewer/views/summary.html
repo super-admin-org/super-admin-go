@@ -1,0 +1,80 @@
+{{/*
+    What a log file says: its levels, its issues with their fixes, and its activity. Receives a summary: Total, Alerts,
+    Levels (Name, Badge, Count, URL, Active), Issues and Activity (Level, Badge, Count, First, Time, Message, Attrs;
+    issues also Text, Error, Type, Location, SQL, Origin, Known, Fix), IssueCount, ActivityCount, Scanned, Size, Partly,
+    First, Last.
+*/}}
+<section class="glass-card" aria-labelledby="log-summary">
+    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 py-3 border-b border-gray-200/30">
+        <h3 id="log-summary" class="text-sm font-semibold text-gray-700">Summary</h3>
+        <p class="text-xs text-gray-500">{{if .Partly}}last {{.Scanned}} of {{.Size}}{{else}}whole file, {{.Size}}{{end}}{{if .First}} · {{.First}} – {{.Last}}{{end}}</p>
+    </div>
+
+    <div class="px-5 py-4 space-y-4">
+        <nav class="flex flex-wrap gap-2" aria-label="Entries by level">
+            {{range .Levels}}
+            <a href="{{.URL}}" class="badge {{.Badge}} no-underline{{if .Active}} ring-2 ring-offset-1 ring-primary-500{{end}}"{{if .Active}} aria-current="true"{{end}}>{{.Name}} {{.Count}}</a>
+            {{end}}
+        </nav>
+
+        {{if .Issues}}
+        <p class="text-sm text-gray-600">{{.Alerts}} {{if eq .Alerts 1}}error or warning{{else}}errors and warnings{{end}} in {{.IssueCount}} {{if eq .IssueCount 1}}issue{{else}}different issues{{end}}{{if lt (len .Issues) .IssueCount}}, the first {{len .Issues}} shown{{end}}.</p>
+        {{range .Issues}}
+        <article class="border-l-4 {{if eq .Level "error"}}border-red-400{{else}}border-amber-400{{end}} rounded-r-lg bg-white/40 px-4 py-3 space-y-2">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="badge {{.Badge}}">{{.Level}}</span>
+                <span class="badge bg-secondary">{{.Count}}×</span>
+                <h4 class="text-sm font-semibold text-gray-800">{{.Fix.Title}}</h4>
+                {{if not .Known}}<span class="text-xs text-gray-500">general advice</span>{{end}}
+            </div>
+            <p class="text-sm text-gray-800 break-words line-clamp-3">{{.Text}}</p>
+            {{with .Error}}<p class="text-xs text-gray-600 break-words line-clamp-3">{{.}}</p>{{end}}
+            {{with .SQL}}<pre class="text-xs whitespace-pre-wrap break-words text-gray-700 max-h-32 overflow-y-auto">{{.}}</pre>{{end}}
+            <p class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500">
+                {{with .Location}}<span class="font-mono break-all">{{.}}</span>{{end}}
+                {{range .Origin}}<span class="break-all">{{.}}</span>{{end}}
+                {{with .Type}}<span class="font-mono break-all">{{.}}</span>{{end}}
+                {{if .Time}}<span>{{if gt .Count 1}}first {{.First}}, last {{end}}{{.Time}}</span>{{end}}
+            </p>
+            <div class="flex flex-wrap items-start gap-2">
+                <details class="open:basis-full min-w-0">
+                    <summary class="glass-btn glass-btn-primary glass-btn-sm">How to fix</summary>
+                    <div class="mt-3 space-y-2 text-sm text-gray-700">
+                        <p>{{.Fix.Cause}}</p>
+                        {{if .Fix.Steps}}<ol class="list-decimal pl-5 space-y-1">{{range .Fix.Steps}}<li>{{.}}</li>{{end}}</ol>{{end}}
+                        {{if .Fix.Commands}}<pre class="rounded-lg bg-gray-800 text-gray-100 text-xs px-4 py-3 overflow-x-auto">{{range .Fix.Commands}}{{.}}
+{{end}}</pre>{{end}}
+                        <p class="text-xs text-gray-500">The advice is chosen by the words of the message. Compare it with the full trace before you act.</p>
+                    </div>
+                </details>
+                <details class="open:basis-full min-w-0">
+                    <summary class="glass-btn glass-btn-secondary glass-btn-sm">Full trace</summary>
+                    <div class="mt-3 space-y-2 max-h-96 overflow-y-auto">
+                        {{if gt .Count 1}}<p class="text-xs text-gray-500">The latest of {{.Count}} entries.</p>{{end}}
+                        {{template "admin-ext-log-viewer::entry" .}}
+                    </div>
+                </details>
+            </div>
+        </article>
+        {{end}}
+        {{else}}
+        <p class="text-sm text-gray-600">No errors or warnings. Nothing needs to be done.</p>
+        {{end}}
+
+        {{if .Activity}}
+        <details>
+            <summary class="cursor-pointer text-sm font-medium text-gray-700">Info and debug activity: {{.ActivityCount}} {{if eq .ActivityCount 1}}message{{else}}different messages{{end}}{{if lt (len .Activity) .ActivityCount}}, the {{len .Activity}} most frequent shown{{end}}</summary>
+            <ul class="mt-2">
+                {{range .Activity}}
+                <li class="flex items-start gap-3 py-1.5 text-sm border-b border-gray-200/30">
+                    <span class="badge {{.Badge}} shrink-0">{{.Level}}</span>
+                    <span class="w-14 shrink-0 text-right text-xs text-gray-500 leading-5">{{.Count}}×</span>
+                    <span class="flex-1 min-w-0 truncate text-gray-800" title="{{.Message}}">{{.Message}}</span>
+                    {{with .Time}}<time class="hidden sm:inline shrink-0 text-xs text-gray-500 leading-5">{{.}}</time>{{end}}
+                </li>
+                {{end}}
+            </ul>
+        </details>
+        {{end}}
+    </div>
+</section>

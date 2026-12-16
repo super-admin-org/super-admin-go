@@ -1,5 +1,6 @@
 // Package logviewer is an extension of Super Admin that shows the log files in
-// storage/logs. Install it in bootstrap/app.go and run admin:import:
+// storage/logs, sums up their errors, and suggests how to solve them. Install
+// it in bootstrap/app.go and run admin:import:
 //
 //	admin.New(posts()).Extend(logviewer.New())
 //
@@ -30,16 +31,42 @@ import (
 var views embed.FS
 
 // Extension is the log viewer. Create it with New.
-type Extension struct{}
+type Extension struct {
+	suggestions []suggestion
+	noSummary   bool
+}
 
 // New returns the log viewer.
 func New() *Extension { return &Extension{} }
+
+// Suggest adds advice of the application's own to the summary. The pattern is a
+// regular expression that is compared with the message, the text and the Go
+// type of an error, without regard to case. These rules count before the ones
+// of the extension, in the order they're added:
+//
+//	logviewer.New().Suggest("courier api", logviewer.Fix{
+//		Title: "The courier doesn't answer",
+//		Cause: "Their service is down most Fridays.",
+//		Steps: []string{"Look at their status page.", "Retry the failed jobs."},
+//	})
+func (e *Extension) Suggest(pattern string, fix Fix) *Extension {
+	e.suggestions = append(e.suggestions, suggestion{pattern, fix})
+
+	return e
+}
+
+// WithoutSummary leaves the summary out, so the page shows only the entries.
+func (e *Extension) WithoutSummary() *Extension {
+	e.noSummary = true
+
+	return e
+}
 
 // Name returns the extension's name.
 func (*Extension) Name() string { return "log-viewer" }
 
 // Register adds the page, its menu item, and its permission.
-func (*Extension) Register(panel *admin.Registrar) error {
+func (e *Extension) Register(panel *admin.Registrar) error {
 	files, err := fs.Sub(views, "views")
 	if err != nil {
 		return err
@@ -49,8 +76,22 @@ func (*Extension) Register(panel *admin.Registrar) error {
 		dir:    cfg.App.StoragePath("logs"),
 		writes: slices.ContainsFunc(cfg.Log.Channels, func(c config.LogChannel) bool { return c.Name == "daily" }),
 	}
+	if !e.noSummary {
+		base, err := filepath.Abs(cfg.App.BasePath)
+		if err != nil {
+			return err
+		}
+		v.analyzer = &analyzer{base: base}
+		for _, s := range e.suggestions {
+			r, err := newRule(s.pattern, s.fix)
+			if err != nil {
+				return err
+			}
+			v.analyzer.rules = append(v.analyzer.rules, r)
+		}
+	}
 
-	panel.Describe("Log viewer", "Reads, searches, downloads and deletes the log files in storage/logs.")
+	panel.Describe("Log viewer", "Reads the log files in storage/logs, sums up their errors, and suggests how to solve them.")
 	panel.Menu("Log viewer", "icon-exclamation-triangle", "logs")
 	panel.Permission("Logs", "ext.log-viewer", "/logs", "/logs/*")
 	panel.Views(files)
@@ -69,6 +110,8 @@ type viewer struct {
 	dir string
 	// writes is whether the application writes log files at all.
 	writes bool
+	// analyzer is nil without the summary.
+	analyzer *analyzer
 }
 
 // logFile is a file of the folder.
@@ -141,6 +184,9 @@ type page struct {
 	Download string
 	// Partly is whether the search stopped before the start of the file.
 	Partly bool
+	// Summary is nil when it's turned off, on older pages, and for a file
+	// without entries.
+	Summary *summary
 }
 
 func (v *viewer) index(r *web.Request) *web.Response {
@@ -217,6 +263,22 @@ func (v *viewer) open(r *web.Request, files []logFile, name string) *web.Respons
 	p.Latest, p.Download = link(0), address+"/download"
 	if result.next > 0 {
 		p.Older = link(result.next)
+	}
+	if v.analyzer != nil && before < 0 {
+		if p.Summary, err = v.summarize(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return web.Fail(err)
+		}
+		if p.Summary != nil && p.Summary.Total == 0 {
+			p.Summary = nil
+		}
+	}
+	if s := p.Summary; s != nil {
+		s.Levels = []levelLink{{Name: "all", Badge: "bg-secondary", Count: s.Total, URL: address + "#entries", Active: p.Level == ""}}
+		for _, level := range levels {
+			if s.counts[level] > 0 {
+				s.Levels = append(s.Levels, levelLink{level, entry{Level: level}.Badge(), s.counts[level], address + "?level=" + level + "#entries", p.Level == level})
+			}
+		}
 	}
 	for i, f := range p.Files {
 		p.Files[i].URL = admin.URL(r, "logs/"+url.PathEscape(f.Name))

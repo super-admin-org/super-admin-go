@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 
@@ -113,30 +114,149 @@ func (t menuTree) title(item Menu) string {
 // menus is the menu items' pages.
 func (a *Admin) menus() section[Menu] {
 	return section[Menu]{
-		name:    "menu",
-		title:   "Menu",
-		with:    []string{"roles"},
-		headers: []string{"ID", "Title", "Icon", "URI", "Order", "Roles"},
-		id:      func(item Menu) int64 { return item.ID },
-		rows: func(ctx context.Context) ([]Menu, error) {
-			rows, err := menuRows(ctx)
-			tree := treeOf(rows, 0)
-			for i, item := range tree.rows {
-				tree.rows[i].Title = tree.title(item)
-			}
-
-			return tree.rows, err
-		},
-		cells: func(item Menu) []gridCell {
-			return []gridCell{
-				textCell(item.ID), {Text: item.Title}, {Text: item.Icon}, {Text: deref(item.URI)},
-				textCell(item.Order), tagsCell(roleNames(item.Roles)),
-			}
-		},
+		name:   "menu",
+		title:  "Menu",
+		with:   []string{"roles"},
+		id:     func(item Menu) int64 { return item.ID },
+		list:   a.showMenu,
 		fields: menuFields,
 		save:   saveMenu,
 		remove: removeMenu,
 	}
+}
+
+// menuBranch is an item of the tree on the menu page, with the items below it.
+type menuBranch struct {
+	ID    int64
+	Title string
+	Icon  string
+	// URL is empty for an item with others below it, which only opens them.
+	URL      string
+	Children []menuBranch
+}
+
+type menuPage struct {
+	Title string
+	Slug  string
+	Items []menuBranch
+	// Fields is the form for a new item.
+	Fields []formField
+}
+
+// showMenu shows the menu as a tree, beside the form for a new item.
+func (a *Admin) showMenu(r *web.Request) *web.Response {
+	rows, err := menuRows(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	fields, err := menuFields(r, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return viewPage(r, "menu", menuPage{Title: "Menu", Slug: "auth.menu", Items: a.branches(rows), Fields: fields})
+}
+
+// branches nests the whole menu. An item whose parent is missing shows at the
+// top, and so does one of a group of items that are below each other, so the
+// admin can move them to their place.
+func (a *Admin) branches(rows []Menu) []menuBranch {
+	known := map[int64]bool{}
+	for _, row := range rows {
+		known[row.ID] = true
+	}
+	seen := map[int64]bool{}
+	var branch func(row Menu) menuBranch
+	branch = func(row Menu) menuBranch {
+		seen[row.ID] = true
+		item := menuBranch{ID: row.ID, Title: row.Title, Icon: row.Icon}
+		for _, child := range rows {
+			if child.ParentID == row.ID && !seen[child.ID] {
+				item.Children = append(item.Children, branch(child))
+			}
+		}
+		if len(item.Children) == 0 {
+			item.URL = a.menuURL(row)
+		}
+
+		return item
+	}
+
+	var items []menuBranch
+	for _, row := range rows {
+		if !known[row.ParentID] {
+			items = append(items, branch(row))
+		}
+	}
+	for _, row := range rows {
+		if !seen[row.ID] {
+			items = append(items, branch(row))
+		}
+	}
+
+	return items
+}
+
+// menuPlace is an item in the tree that the menu page sends, in the PHP
+// edition's format.
+type menuPlace struct {
+	ID       int64       `json:"id"`
+	Children []menuPlace `json:"children"`
+}
+
+// saveMenuOrder moves the items to the places the admin dragged them to.
+func (a *Admin) saveMenuOrder(r *web.Request) *web.Response {
+	var form struct {
+		Order string `json:"_order"`
+	}
+	if err := r.ValidateInto(&form, rule.Field(&form.Order, rule.Required)); err != nil {
+		return web.Fail(err)
+	}
+	var places []menuPlace
+	if err := json.Unmarshal([]byte(form.Order), &places); err != nil {
+		return web.Invalid("_order", "The order isn't valid.")
+	}
+
+	err := db.Transaction(r, func(ctx context.Context) error {
+		rows, err := menuRows(ctx)
+		if err != nil {
+			return err
+		}
+		left := map[int64]*Menu{}
+		for i := range rows {
+			left[rows[i].ID] = &rows[i]
+		}
+		order := int64(0)
+		var place func(parent int64, places []menuPlace) error
+		place = func(parent int64, places []menuPlace) error {
+			for _, p := range places {
+				// Each item has one place, so none can end up below itself.
+				item := left[p.ID]
+				if item == nil {
+					return inputError("_order", "The menu has changed since you opened this page, so the order wasn't saved. Try again.")
+				}
+				delete(left, p.ID)
+				order++
+				if item.ParentID != parent || item.Order != order {
+					if err := model.Update(ctx, item, db.Values{"parent_id": parent, "order": order}); err != nil {
+						return err
+					}
+				}
+				if err := place(p.ID, p.Children); err != nil {
+					return err
+				}
+			}
+
+			return nil
+		}
+
+		return place(0, places)
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.RedirectRoute("admin.auth.menu.index").With("status", "Menu order saved.")
 }
 
 // parentOptions lists the items that can be the parent of the item with the
@@ -160,18 +280,48 @@ func menuFields(ctx context.Context, item *Menu) ([]formField, error) {
 	if err != nil {
 		return nil, err
 	}
-	if item == nil {
-		item = &Menu{Icon: "icon-bars", Order: nextOrder(rows)}
+	creating := item == nil
+	if creating {
+		item = &Menu{Icon: "icon-bars"}
+	}
+	permissions, err := menuPermissions(ctx, deref(item.Permission))
+	if err != nil {
+		return nil, err
 	}
 
-	return []formField{
+	fields := []formField{
 		{Name: "parent_id", Label: "Parent", Input: "select", Options: parentOptions(rows, item.ID), Value: item.ParentID, Required: true},
 		{Name: "title", Label: "Title", Input: "text", Value: item.Title, Required: true},
-		{Name: "icon", Label: "Icon", Input: "text", Value: item.Icon, Required: true, Help: "A Font Awesome name with the prefix icon-, such as icon-users."},
+		{Name: "icon", Label: "Icon", Input: "icon", Value: item.Icon, Required: true, Help: "Choose an icon, or type to search."},
 		{Name: "uri", Label: "URI", Input: "text", Value: deref(item.URI), Help: "A path in the panel, such as posts, or a full URL."},
-		{Name: "order", Label: "Order", Input: "number", Step: "1", Value: item.Order, Required: true, Help: "Items show from the lowest number to the highest."},
 		{Name: "roles", Label: "Roles", Input: "checkboxes", Options: roles, Value: roleIDs(item.Roles), Help: "Everyone sees the item when none is chosen."},
-	}, nil
+		{Name: "permission", Label: "Permission", Input: "select", Options: permissions, Value: deref(item.Permission), Empty: true, Help: "Only admins with this permission see the item."},
+	}
+	if !creating {
+		// A new item goes last. The menu page moves items by dragging, and this
+		// moves them without a mouse.
+		fields = append(fields, formField{
+			Name: "order", Label: "Order", Input: "number", Step: "1", Value: item.Order, Required: true,
+			Help: "Items show from the lowest number to the highest.",
+		})
+	}
+
+	return fields, nil
+}
+
+// menuPermissions lists the permissions by slug, and current, which may be the
+// slug of a deleted one, so that saving the item keeps it.
+func menuPermissions(ctx context.Context, current string) ([]Option, error) {
+	permissions, err := model.Query[Permission]().OrderBy("id").Get(ctx)
+	var options []Option
+	for _, p := range permissions {
+		options = append(options, Option{Value: p.Slug, Label: p.Name})
+	}
+	if current != "" && !slices.ContainsFunc(options, func(o Option) bool { return o.Value == current }) {
+		options = append(options, Option{Value: current, Label: current})
+	}
+
+	return options, err
 }
 
 // nextOrder returns the order that puts a new item last.
@@ -186,12 +336,13 @@ func nextOrder(rows []Menu) int64 {
 
 func saveMenu(r *web.Request, item *Menu) error {
 	var form struct {
-		ParentID *int64  `json:"parent_id"`
-		Title    string  `json:"title"`
-		Icon     string  `json:"icon"`
-		URI      *string `json:"uri"`
-		Order    *int64  `json:"order"`
-		Roles    []int64 `json:"roles"`
+		ParentID   *int64  `json:"parent_id"`
+		Title      string  `json:"title"`
+		Icon       string  `json:"icon"`
+		URI        *string `json:"uri"`
+		Order      *int64  `json:"order"`
+		Roles      []int64 `json:"roles"`
+		Permission *string `json:"permission"`
 	}
 	rows, err := menuRows(r)
 	if err != nil {
@@ -201,22 +352,41 @@ func saveMenu(r *web.Request, item *Menu) error {
 	for _, parent := range parentOptions(rows, item.ID) {
 		parents = append(parents, parent.Value.(int64))
 	}
+	permissions, err := menuPermissions(r, deref(item.Permission))
+	if err != nil {
+		return err
+	}
+	var slugs []string
+	for _, permission := range permissions {
+		slugs = append(slugs, permission.Value.(string))
+	}
 	if err := r.ValidateInto(&form,
 		rule.Field(&form.ParentID, rule.Required, rule.In(parents...)),
 		rule.Field(&form.Title, rule.Required, rule.Max(50)),
 		rule.Field(&form.Icon, rule.Required, rule.Max(50)),
 		rule.Field(&form.URI, rule.Max(255)),
-		rule.Field(&form.Order, rule.Required, rule.Min(0), rule.Max(1<<31-1)),
+		rule.Field(&form.Order, rule.Min(0), rule.Max(1<<31-1)),
 		rule.Field(&form.Roles, rule.Each(model.Exists[Role]())),
+		rule.Field(&form.Permission, rule.In(slugs...)),
 	); err != nil {
 		return err
 	}
+	order := item.Order
+	if form.Order != nil {
+		order = *form.Order
+	} else if item.ID == 0 {
+		order = nextOrder(rows)
+	}
 
-	values := db.Values{"parent_id": *form.ParentID, "title": form.Title, "icon": form.Icon, "uri": form.URI, "order": *form.Order}
+	values := db.Values{
+		"parent_id": *form.ParentID, "title": form.Title, "icon": form.Icon, "uri": form.URI,
+		"order": order, "permission": form.Permission,
+	}
 
 	return db.Transaction(r, func(ctx context.Context) error {
 		if err := createOrUpdate(ctx, item, item.ID, values, func() {
-			item.ParentID, item.Title, item.Icon, item.URI, item.Order = *form.ParentID, form.Title, form.Icon, form.URI, *form.Order
+			item.ParentID, item.Title, item.Icon, item.URI = *form.ParentID, form.Title, form.Icon, form.URI
+			item.Order, item.Permission = order, form.Permission
 		}); err != nil {
 			return err
 		}

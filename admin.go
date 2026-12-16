@@ -210,6 +210,7 @@ func (a *Admin) routes(route *routing.Router, cfg *config.Config) {
 				a.roles().routes(route)
 				a.permissions().routes(route)
 				a.menus().routes(route)
+				route.Put("/auth/menu", a.saveMenuOrder).Name("auth.menu.order")
 				a.logRoutes(route)
 				route.Get("/auth/templates", a.showTemplates).Name("auth.templates.index")
 				route.Put("/auth/templates", a.saveTemplate).Name("auth.templates.update")

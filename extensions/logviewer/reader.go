@@ -24,9 +24,17 @@ const (
 	scanLimit = 16 << 20
 	// shownLimit is how many characters of a value the page shows.
 	shownLimit = 20_000
+	// hidden stands in for a secret.
+	hidden = "[hidden]"
 )
 
 var levels = []string{"error", "warning", "info", "debug"}
+
+// secrets are the names of attributes whose value the page hides.
+var secrets = []string{
+	"password", "password_confirmation", "current_password", "token", "_token", "access_token", "refresh_token", "remember_token",
+	"secret", "client_secret", "api_key", "apikey", "authorization", "cookie", "card_number", "cvv",
+}
 
 // entry is one line of a log file.
 type entry struct {
@@ -147,7 +155,8 @@ func readBack(file io.ReaderAt, before int64, choose filter, page int, limit int
 }
 
 // parse reads a line of the framework's logger, which writes text or JSON.
-// Any other line becomes a message as it is.
+// Any other line becomes a message as it is, and the first line of a crash an
+// error.
 func parse(line []byte) entry {
 	if e, ok := parseJSON(line); ok {
 		return e
@@ -156,7 +165,18 @@ func parse(line []byte) entry {
 		return e
 	}
 
-	return entry{Message: shorten(strings.ToValidUTF8(string(line), "�"))}
+	e := entry{Message: shorten(strings.ToValidUTF8(string(line), "�"))}
+	if isCrash(e.Message) {
+		e.Level = "error"
+	}
+
+	return e
+}
+
+// isCrash reports whether Go itself wrote the line, because the application
+// stopped. Such a line is in a file that standard error goes to.
+func isCrash(line string) bool {
+	return strings.HasPrefix(line, "panic: ") || strings.HasPrefix(line, "fatal error: ")
 }
 
 func parseJSON(line []byte) (entry, bool) {
@@ -182,16 +202,41 @@ func parseJSON(line []byte) (entry, bool) {
 		case key == "time" || key == "level" || key == "message":
 		case key == "context" && isMap:
 			for key, value := range context {
-				e.Attrs = append(e.Attrs, attr{key, jsonText(value)})
+				e.Attrs = append(e.Attrs, attr{key, jsonText(hide(key, value))})
 			}
 		default:
-			e.Attrs = append(e.Attrs, attr{key, jsonText(value)})
+			e.Attrs = append(e.Attrs, attr{key, jsonText(hide(key, value))})
 		}
 	}
 	// The order of a JSON object's keys is lost.
 	slices.SortFunc(e.Attrs, func(a, b attr) int { return strings.Compare(a.Key, b.Key) })
 
 	return e, true
+}
+
+// hide replaces the value of a secret, also inside an object.
+func hide(key string, value any) any {
+	if isSecret(key) {
+		return hidden
+	}
+	switch value := value.(type) {
+	case map[string]any:
+		for key, inner := range value {
+			value[key] = hide(key, inner)
+		}
+	case []any:
+		for i, inner := range value {
+			value[i] = hide("", inner)
+		}
+	}
+
+	return value
+}
+
+// isSecret compares the last part of a key, since slog writes the attributes
+// of a group as group.key.
+func isSecret(key string) bool {
+	return slices.Contains(secrets, strings.ToLower(key[strings.LastIndexByte(key, '.')+1:]))
 }
 
 func jsonText(value any) string {
@@ -233,6 +278,9 @@ func parseText(line string) (entry, bool) {
 		case key == "msg" && !message:
 			e.Message, message = shorten(value), true
 		default:
+			if isSecret(key) {
+				value = hidden
+			}
 			e.Attrs = append(e.Attrs, attr{key, shorten(value)})
 		}
 	}
@@ -271,12 +319,17 @@ func timeOf(text string) string {
 }
 
 // levelOf returns one of levels. The text format writes ERROR, and a level
-// between two of slog's as WARN+2.
+// between two of slog's as WARN+2. Other loggers have more names.
 func levelOf(text string) string {
 	name, _, _ := strings.Cut(strings.ToLower(text), "+")
 	name, _, _ = strings.Cut(name, "-")
-	if name == "warn" {
+	switch name {
+	case "warn":
 		return "warning"
+	case "critical", "alert", "emergency", "fatal", "panic":
+		return "error"
+	case "notice":
+		return "info"
 	}
 
 	return name

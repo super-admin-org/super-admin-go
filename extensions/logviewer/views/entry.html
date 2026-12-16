@@ -1,0 +1,12 @@
+{{/* Everything an entry holds. Receives an entry: Message, Attrs (Key, Value). */}}
+<pre class="text-xs whitespace-pre-wrap break-words text-gray-800">{{.Message}}</pre>
+{{if .Attrs}}
+<dl class="space-y-1.5">
+    {{range .Attrs}}
+    <div class="sm:flex gap-3">
+        <dt class="text-xs font-mono text-gray-500 sm:w-40 shrink-0 break-all">{{.Key}}</dt>
+        <dd class="flex-1 min-w-0"><pre class="text-xs whitespace-pre-wrap break-words text-gray-700">{{.Value}}</pre></dd>
+    </div>
+    {{end}}
+</dl>
+{{end}}
