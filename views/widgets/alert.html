@@ -1,0 +1,9 @@
+{{/* An Alert. Receives Title, Text, Class, Icon, Dismissible. */ -}}
+<div class="{{.Class}}" role="alert">
+    <i class="{{.Icon}} mt-0.5"></i>
+    <div class="flex-1 min-w-0">
+        {{with .Title}}<div class="font-semibold">{{.}}</div>{{end}}
+        {{with .Text}}<div class="text-sm whitespace-pre-line">{{.}}</div>{{end}}
+    </div>
+    {{if .Dismissible}}<button type="button" class="opacity-60 hover:opacity-100" aria-label="Dismiss" onclick="this.closest('[role=alert]').remove()"><i class="icon-times"></i></button>{{end}}
+</div>

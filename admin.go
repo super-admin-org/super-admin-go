@@ -77,7 +77,10 @@ type Admin struct {
 	// base is the package's own template, and templates the application's.
 	base      *panelTemplate
 	templates []*panelTemplate
-	log       *ResourceOf[OperationLog]
+	// extensions are the ones that Extend got, and installed what they added.
+	extensions []Extension
+	installed  []*Registrar
+	log        *ResourceOf[OperationLog]
 	// secrets are the inputs that the operation log leaves out.
 	secrets map[string]bool
 }
@@ -123,8 +126,11 @@ func (a *Admin) Register(app *laravel.Registrar) error {
 		return err
 	}
 
+	if err := a.registerExtensions(app); err != nil {
+		return fmt.Errorf("super admin: %w", err)
+	}
 	a.cfg.slugs = map[reflect.Type]string{}
-	for _, res := range a.resources {
+	for _, res := range a.allResources() {
 		if res, ok := res.(modelResource); ok && a.cfg.slugs[res.model()] == "" {
 			a.cfg.slugs[res.model()] = res.Slug()
 		}
@@ -136,7 +142,7 @@ func (a *Admin) Register(app *laravel.Registrar) error {
 	}
 	a.secrets = map[string]bool{}
 	seen := map[string]bool{}
-	for _, res := range a.resources {
+	for _, res := range a.allResources() {
 		if err := res.check(a.cfg); err != nil {
 			return fmt.Errorf("super admin: %w", err)
 		}
@@ -167,7 +173,7 @@ func (a *Admin) Register(app *laravel.Registrar) error {
 	app.Migrations(migrations.All...)
 	app.Commands(
 		&InstallCommand{admin: a}, &CreateUserCommand{}, &ResetPasswordCommand{},
-		&MenuCommand{admin: a}, &TemplateCommand{admin: a}, &TwoFactorCommand{admin: a},
+		&MenuCommand{admin: a}, &ImportCommand{admin: a}, &TemplateCommand{admin: a}, &TwoFactorCommand{admin: a},
 	)
 	app.Web(a.routes)
 
@@ -211,8 +217,13 @@ func (a *Admin) routes(route *routing.Router, cfg *config.Config) {
 				route.Get("/auth/panel", a.showPanel).Name("panel")
 				route.Put("/auth/panel", a.savePanel).Name("panel.update")
 
-				for _, res := range a.resources {
+				for _, res := range a.allResources() {
 					res.routes(route)
+				}
+				if len(a.installed) > 0 {
+					route.Get("/auth/extensions", a.showExtensions).Name("auth.extensions.index")
+					route.Post("/auth/extensions/{extension}", a.importExtension).Name("auth.extensions.import")
+					a.extensionRoutes(route)
 				}
 			})
 		})
@@ -223,7 +234,7 @@ func (a *Admin) routes(route *routing.Router, cfg *config.Config) {
 // doesn't exist. The disks aren't known before the routes.
 func (a *Admin) checkDisks(cfg *config.Config) {
 	disks := map[string]string{a.cfg.UploadDisk: "ADMIN_UPLOAD_DISK"}
-	for _, res := range a.resources {
+	for _, res := range a.allResources() {
 		for _, disk := range res.disks() {
 			if disks[disk] == "" {
 				disks[disk] = fmt.Sprintf("resource %q", res.Slug())

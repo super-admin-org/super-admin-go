@@ -5,6 +5,8 @@ export default {
   content: [
     './views/**/*.html',
     './*.go',
+    './extensions/**/*.html',
+    './extensions/**/*.go',
   ],
   theme: {
     extend: {

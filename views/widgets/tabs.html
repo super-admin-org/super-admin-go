@@ -1,0 +1,10 @@
+{{/* Tabs. Receives a list of ID, Title, URL, Content, Active. The panel's script shows the panel of the tab that is clicked. */ -}}
+<div class="glass-card overflow-hidden">
+    <nav class="glass-tabs px-5 pt-3 overflow-x-auto">
+        {{range .}}{{if .URL}}<a href="{{.URL}}" class="glass-tab no-underline">{{.Title}}</a>
+        {{else}}<a href="#{{.ID}}" class="glass-tab no-underline{{if .Active}} active{{end}}" data-sa-toggle="tab" aria-selected="{{.Active}}" aria-controls="{{.ID}}">{{.Title}}</a>{{end}}{{end}}
+    </nav>
+    <div>
+        {{range .}}{{if not .URL}}<div id="{{.ID}}" class="tab-pane widget-box-body{{if .Active}} active{{else}} hidden{{end}}">{{.Content}}</div>{{end}}{{end}}
+    </div>
+</div>

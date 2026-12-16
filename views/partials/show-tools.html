@@ -1,0 +1,2 @@
+{{/* The buttons that Show.Tool added. Receives a list of Label, Icon, URL. */ -}}
+{{range .}}<a href="{{.URL}}" class="glass-btn glass-btn-secondary text-sm">{{with .Icon}}<i class="{{.}}"></i> {{end}}{{.Label}}</a>{{end -}}

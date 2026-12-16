@@ -1,0 +1,78 @@
+{{/*
+    The looks to choose from. Receives a map with Title, Stored (whether an admin chose one),
+    and Templates (Name, Label, Description, Framework, Views, Active, Default, Swatch).
+*/}}
+{{template "admin::layout" .}}
+
+{{define "title"}}{{.Title}} | {{adminTitle}}{{end}}
+
+{{define "content"}}
+{{with error "template"}}<div class="glass-alert-danger mb-4" role="alert">{{.}}</div>{{end}}
+
+<div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+    <p class="text-sm text-gray-600">{{if .Stored}}The active template was chosen here.{{else}}The active template comes from <code>ADMIN_TEMPLATE</code>.{{end}}</p>
+    {{if .Stored}}
+    {{$reset := route "admin.auth.templates.destroy"}}
+    {{if adminCan "DELETE" $reset}}
+    <form method="POST" action="{{$reset}}">
+        {{csrfField}}
+        {{methodField "DELETE"}}
+        <button type="submit" class="glass-btn glass-btn-secondary text-sm"><i class="icon-undo"></i> Use the default</button>
+    </form>
+    {{end}}
+    {{end}}
+</div>
+
+<div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+    {{range .Templates}}
+    <div class="glass-card overflow-hidden flex flex-col{{if .Active}} ring-2 ring-primary-500/70{{end}}">
+        <div class="p-4 pb-0">
+            <div class="h-36 rounded-xl overflow-hidden border border-gray-200/60 flex" style="background: {{.Swatch "background"}}" aria-hidden="true">
+                <div class="w-1/4 h-full p-2 space-y-1.5" style="background: {{.Swatch "sidebar"}}">
+                    <div class="h-2 w-3/4 rounded-full" style="background: {{.Swatch "primary"}}"></div>
+                    <div class="h-1.5 w-full rounded-full bg-gray-400/40"></div>
+                    <div class="h-1.5 w-5/6 rounded-full bg-gray-400/40"></div>
+                    <div class="h-1.5 w-2/3 rounded-full bg-gray-400/40"></div>
+                </div>
+                <div class="flex-1 flex flex-col">
+                    <div class="h-6 border-b border-gray-200/60" style="background: {{.Swatch "header"}}"></div>
+                    <div class="flex-1 p-2.5">
+                        <div class="h-full rounded-lg bg-white/80 border border-gray-200/60 p-2 space-y-1.5">
+                            <div class="h-2 w-12 rounded-full" style="background: {{.Swatch "primary"}}"></div>
+                            <div class="h-1.5 w-full rounded-full bg-gray-300/60"></div>
+                            <div class="h-1.5 w-full rounded-full bg-gray-300/60"></div>
+                            <div class="h-1.5 w-3/4 rounded-full bg-gray-300/60"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="p-4 flex-1 flex flex-col gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-base font-semibold text-gray-800">{{.Label}}</h3>
+                <div class="flex items-center gap-1.5">
+                    {{if .Active}}<span class="badge bg-success">Active</span>{{end}}
+                    {{if .Default}}<span class="badge bg-secondary">Default</span>{{end}}
+                </div>
+            </div>
+            <p class="text-xs font-mono text-gray-400">{{.Name}}{{with .Framework}} · {{.}}{{end}}</p>
+            {{with .Description}}<p class="text-sm text-gray-600">{{.}}</p>{{end}}
+
+            <div class="mt-auto pt-2">
+                {{if .Active}}
+                <button type="button" class="glass-btn glass-btn-secondary w-full justify-center" disabled><i class="icon-check"></i> Active</button>
+                {{else if adminCan "PUT" (route "admin.auth.templates.update")}}
+                <form method="POST" action="{{route "admin.auth.templates.update"}}">
+                    {{csrfField}}
+                    {{methodField "PUT"}}
+                    <input type="hidden" name="template" value="{{.Name}}">
+                    <button type="submit" class="glass-btn glass-btn-primary w-full justify-center"><i class="icon-paint-brush"></i> Activate</button>
+                </form>
+                {{end}}
+            </div>
+        </div>
+    </div>
+    {{end}}
+</div>
+{{end}}

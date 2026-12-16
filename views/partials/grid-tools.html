@@ -1,0 +1,34 @@
+{{/* A list's selection bar, search box, filter button, and export menu. Receives the admin.gridPage. */}}
+{{if .Tools.Selectable}}
+{{$selected := route (print "admin." .Slug ".destroy-selected")}}
+<form id="grid-selection" method="POST" action="{{$selected}}" class="hidden flex items-center gap-2" data-grid-selection onsubmit="return confirm('Delete the selected rows?')">
+    {{csrfField}}
+    {{methodField "DELETE"}}
+    <span class="text-xs text-gray-500"><span data-grid-count>0</span> selected</span>
+    <a href="{{.Tools.ExportSelectedURL}}" class="glass-btn glass-btn-secondary glass-btn-sm" data-grid-export><i class="icon-download"></i> Export</a>
+    {{if adminCan "DELETE" $selected}}
+    <button type="submit" class="glass-btn glass-btn-danger glass-btn-sm"><i class="icon-trash"></i> Delete</button>
+    {{end}}
+</form>
+{{end}}
+
+<form id="grid-form" method="GET" class="flex items-center" data-grid-form>
+    {{with .Tools.Sort}}<input type="hidden" name="_sort" value="{{.}}">{{end}}
+    {{with .Tools.Scope}}<input type="hidden" name="_scope" value="{{.}}">{{end}}
+    {{if .Tools.Searchable}}
+    <input type="search" name="_search" value="{{.Tools.Search}}" placeholder="Search" aria-label="Search" class="glass-input text-sm" style="width: 12rem">
+    <button type="submit" class="glass-btn glass-btn-secondary text-sm rounded-l-none border-l-0" aria-label="Search"><i class="icon-search"></i></button>
+    {{end}}
+</form>
+
+{{if .Tools.Filters}}
+<button type="button" class="glass-btn glass-btn-secondary text-sm" data-sa-toggle="collapse" data-sa-target="#grid-filter" aria-expanded="{{.Tools.Filtered}}"><i class="icon-filter"></i> Filter</button>
+{{end}}
+
+<div class="dropdown">
+    <button type="button" class="glass-btn glass-btn-secondary text-sm" data-sa-toggle="dropdown" aria-expanded="false"><i class="icon-download"></i> Export</button>
+    <div class="dropdown-menu dropdown-menu-end hidden">
+        <a href="{{.Tools.ExportAllURL}}" class="dropdown-item">All</a>
+        <a href="{{.Tools.ExportPageURL}}" class="dropdown-item">This page</a>
+    </div>
+</div>

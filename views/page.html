@@ -1,0 +1,9 @@
+{{/* A page of widgets, and the dashboard when the application replaces it. Receives Title and Content. */}}
+{{template "admin::layout" .}}
+
+{{define "title"}}{{.Title}} | {{adminTitle}}{{end}}
+
+{{define "content"}}
+<h1 class="text-xl font-semibold text-gray-800 mb-4">{{.Title}}</h1>
+{{.Content}}
+{{end}}

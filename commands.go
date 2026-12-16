@@ -40,7 +40,7 @@ func (c *InstallCommand) Run(ctx context.Context, out *console.Console) error {
 	}
 
 	return db.Transaction(ctx, func(ctx context.Context) error {
-		if err := seedPermissions(ctx, out); err != nil {
+		if err := c.admin.seedPermissions(ctx, out); err != nil {
 			return err
 		}
 		if err := seedRole(ctx, out); err != nil {
@@ -65,8 +65,9 @@ func (c *InstallCommand) Run(ctx context.Context, out *console.Console) error {
 	})
 }
 
-// seedPermissions creates the permissions the PHP edition starts with.
-func seedPermissions(ctx context.Context, out *console.Console) error {
+// seedPermissions creates the permissions the PHP edition starts with, and
+// those of the extensions.
+func (a *Admin) seedPermissions(ctx context.Context, out *console.Console) error {
 	count, err := model.Query[Permission]().Count(ctx)
 	if err != nil {
 		return err
@@ -83,6 +84,9 @@ func seedPermissions(ctx context.Context, out *console.Console) error {
 		{Name: "Login", Slug: "auth.login", HTTPMethod: ptr(""), HTTPPath: ptr("/auth/login\r\n/auth/logout")},
 		{Name: "User setting", Slug: "auth.setting", HTTPMethod: ptr("GET,PUT"), HTTPPath: ptr("/auth/setting")},
 		{Name: "Auth management", Slug: "auth.management", HTTPMethod: ptr(""), HTTPPath: ptr("/auth/roles\r\n/auth/permissions\r\n/auth/menu\r\n/auth/logs\r\n/auth/templates")},
+	}
+	for _, e := range a.installed {
+		permissions = append(permissions, e.permissions...)
 	}
 	if err := model.CreateMany(ctx, permissions); err != nil {
 		return err
@@ -309,6 +313,58 @@ func (c *MenuCommand) Run(ctx context.Context, out *console.Console) error {
 		return nil
 	}
 	out.Successf("Added to the menu: %s.", strings.Join(created, ", "))
+
+	return nil
+}
+
+// ImportCommand adds the menu items and permissions of the extensions.
+type ImportCommand struct {
+	admin *Admin
+}
+
+// Name returns the command's name.
+func (*ImportCommand) Name() string { return "admin:import" }
+
+// Description returns the command's summary.
+func (*ImportCommand) Description() string {
+	return "Add the menu items and permissions of the extensions, or of one"
+}
+
+// Arguments returns the command's arguments.
+func (*ImportCommand) Arguments() []laravel.Argument {
+	return []laravel.Argument{{Name: "extension", Description: "The extension to import"}}
+}
+
+// Run adds what is missing. Running it again changes nothing.
+func (c *ImportCommand) Run(ctx context.Context, out *console.Console) error {
+	if err := requireTables(ctx); err != nil {
+		return err
+	}
+
+	extensions := c.admin.installed
+	if len(out.Args) > 0 {
+		e := c.admin.findExtension(out.Args[0])
+		if e == nil {
+			return fmt.Errorf("there is no extension %q: add it with Extend in bootstrap/app.go first", out.Args[0])
+		}
+		extensions = []*Registrar{e}
+	}
+	if len(extensions) == 0 {
+		out.Info("The panel has no extensions. Add one with Extend in bootstrap/app.go.")
+
+		return nil
+	}
+	for _, e := range extensions {
+		items, permissions, err := e.load(ctx)
+		if err != nil {
+			return err
+		}
+		if items+permissions == 0 {
+			out.Infof("%s: %s", e.title, imported(items, permissions))
+		} else {
+			out.Successf("%s: %s", e.title, imported(items, permissions))
+		}
+	}
 
 	return nil
 }

@@ -1,0 +1,73 @@
+{{/* The second step of a login with two-factor. Receives a map with Title and Account, the username. */}}
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{.Title}} | Two-factor login</title>
+    <link rel="stylesheet" href="{{vendorAsset "admin" "super-admin.css"}}">
+    {{range adminStyles}}<link rel="stylesheet" href="{{.}}">{{end}}
+</head>
+<body class="h-full antialiased" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);">
+    <div class="fixed inset-0 overflow-hidden pointer-events-none">
+        <div class="absolute -top-40 -right-40 w-80 h-80 bg-white/10 rounded-full blur-3xl animate-pulse"></div>
+        <div class="absolute -bottom-40 -left-40 w-96 h-96 bg-white/10 rounded-full blur-3xl animate-pulse"></div>
+    </div>
+
+    <div class="relative z-10 flex items-center justify-center min-h-screen p-4">
+        <div class="w-full max-w-md">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white text-xl font-bold shadow-glass border border-white/30">SA</div>
+                    <h1 class="text-2xl font-bold text-white drop-shadow-lg">{{.Title}}</h1>
+                </div>
+            </div>
+
+            <div class="bg-white/20 backdrop-blur-[20px] border border-white/30 rounded-2xl shadow-glass-lg p-8 animate-fade-in">
+                <div class="flex items-center gap-3 mb-2 text-white">
+                    <span class="w-10 h-10 rounded-xl bg-white/20 border border-white/30 flex items-center justify-center text-lg"><i class="icon-shield-alt"></i></span>
+                    <h2 class="text-lg font-semibold">Two-factor login</h2>
+                </div>
+                <p class="text-sm text-white/80 mb-6">Open your authenticator app and type the 6-digit code for {{.Account}}.</p>
+
+                <form action="{{route "admin.two-factor.answer"}}" method="POST" class="space-y-5">
+                    {{csrfField}}
+
+                    <div>
+                        <label for="code" class="block text-sm font-medium text-white/90 mb-1.5">Authentication code</label>
+                        {{with error "code"}}
+                            <div class="text-red-100 text-xs mb-1.5 bg-red-500/30 rounded-lg px-3 py-1.5">{{.}}</div>
+                        {{end}}
+                        <input type="text" name="code" id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" placeholder="000000" required autofocus
+                            class="w-full px-4 py-3 bg-white/15 border border-white/20 rounded-xl text-white text-center text-2xl font-mono tracking-[0.5em] placeholder-white/30 focus:outline-none focus:ring-2 focus:ring-white/40 focus:bg-white/20 transition-all">
+                    </div>
+
+                    <button type="submit" class="w-full py-2.5 bg-white/25 hover:bg-white/35 border border-white/30 text-white font-semibold rounded-xl shadow-glass transition-all duration-300 hover:shadow-glass-lg">
+                        Verify
+                    </button>
+                </form>
+
+                <details class="mt-6"{{if error "recovery_code"}} open{{end}}>
+                    <summary class="cursor-pointer text-sm text-white/80 hover:text-white">Use a recovery code</summary>
+
+                    <form action="{{route "admin.two-factor.answer"}}" method="POST" class="space-y-3 mt-3">
+                        {{csrfField}}
+                        <p class="text-xs text-white/70">Lost your phone? Type one of your recovery codes.</p>
+                        {{with error "recovery_code"}}
+                            <div class="text-red-100 text-xs bg-red-500/30 rounded-lg px-3 py-1.5">{{.}}</div>
+                        {{end}}
+                        <label for="recovery_code" class="sr-only">Recovery code</label>
+                        <input type="text" name="recovery_code" id="recovery_code" autocomplete="off" placeholder="xxxxx-xxxxx" required
+                            class="w-full px-4 py-2.5 bg-white/15 border border-white/20 rounded-xl text-white font-mono placeholder-white/30 focus:outline-none focus:ring-2 focus:ring-white/40 focus:bg-white/20 transition-all">
+                        <button type="submit" class="w-full py-2 bg-white/15 hover:bg-white/25 border border-white/30 text-white text-sm font-medium rounded-xl transition-all">Verify</button>
+                    </form>
+                </details>
+
+                <p class="text-center text-sm mt-6"><a href="{{route "admin.login"}}" class="text-white/70 hover:text-white transition-colors">Back to login</a></p>
+            </div>
+
+            <p class="text-center text-white/60 text-xs mt-6">Powered by Super Admin for Laravel Go</p>
+        </div>
+    </div>
+</body>
+</html>

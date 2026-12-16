@@ -22,10 +22,13 @@ func (a *Admin) viewFuncs(ctx context.Context) template.FuncMap {
 		"adminInitial": func() string { return initial(CurrentUser(ctx)) },
 		"adminAvatar":  func() string { return a.avatarURL(ctx, CurrentUser(ctx)) },
 		"adminStyles": func() []string {
-			return a.template(ctx).assetURLs(ctx, func(t *panelTemplate) []string { return t.CSS })
+			// A template may restyle the extensions, so it comes last.
+			return append(a.extensionAssets(ctx, func(e *Registrar) []string { return e.styles }),
+				a.template(ctx).assetURLs(ctx, func(t *panelTemplate) []string { return t.CSS })...)
 		},
 		"adminScripts": func() []string {
-			return a.template(ctx).assetURLs(ctx, func(t *panelTemplate) []string { return t.JS })
+			return append(a.extensionAssets(ctx, func(e *Registrar) []string { return e.scripts }),
+				a.template(ctx).assetURLs(ctx, func(t *panelTemplate) []string { return t.JS })...)
 		},
 		"adminCan": func(method, link string) bool { return a.mayFollow(CurrentUser(ctx), method, link) },
 	}
@@ -72,8 +75,8 @@ func (a *Admin) dashboard(r *web.Request) *web.Response {
 		return widgetPage(r, "Dashboard", a.widgets)
 	}
 
-	resources := make([]dashboardResource, 0, len(a.resources))
-	for _, res := range a.resources {
+	resources := make([]dashboardResource, 0)
+	for _, res := range a.allResources() {
 		res, ok := res.(modelResource)
 		if !ok || !a.mayOpen(CurrentUser(r), http.MethodGet, a.url(res.Slug())) {
 			continue

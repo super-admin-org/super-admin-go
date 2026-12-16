@@ -1,0 +1,15 @@
+{{/* The fields of a detail page. Receives a list of Label, Cell (an admin.gridCell), Divider. */}}
+<dl class="show-fields">
+    {{range .}}
+    {{if .Divider}}<div class="show-divider" role="separator"></div>
+    {{else}}<div class="show-field">
+        <dt class="show-field-label">{{.Label}}</dt>
+        <dd class="show-field-value">
+            {{- if .Cell.Blank}}<span class="text-gray-400">—</span>
+            {{- else if .Cell.Image}}<a href="{{or .Cell.URL .Cell.Image}}"><img src="{{.Cell.Image}}" alt="{{.Label}}" class="max-h-64 w-auto rounded-lg"></a>
+            {{- else if .Cell.Plain}}<span class="whitespace-pre-wrap">{{template "admin::partials.cell" .Cell}}</span>
+            {{- else}}{{template "admin::partials.cell" .Cell}}{{end -}}
+        </dd>
+    </div>{{end}}
+    {{end}}
+</dl>

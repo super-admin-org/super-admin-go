@@ -1,0 +1,108 @@
+package admin
+
+import (
+	"context"
+	"log/slog"
+	"path"
+	"strings"
+	"time"
+
+	"go.laravel.com/model"
+	"go.laravel.com/storage"
+	"go.laravel.com/web"
+)
+
+// fileLinkLifetime is how long a link to a file on a private disk works.
+const fileLinkLifetime = 30 * time.Minute
+
+// isLink reports whether a stored value is already a URL rather than a path on
+// a disk. The panel never deletes the file behind a URL.
+func isLink(stored string) bool {
+	return strings.HasPrefix(stored, "/") || strings.HasPrefix(stored, "http://") || strings.HasPrefix(stored, "https://")
+}
+
+// fileURL returns the URL of a stored file, or "" when the disk gives none. A
+// private disk gives one that works for a short time.
+func fileURL(ctx context.Context, disk, stored string) string {
+	if stored == "" || isLink(stored) {
+		return stored
+	}
+	link, err := storage.Use(disk).URL(ctx, stored)
+	if err != nil {
+		link, err = storage.Use(disk).TemporaryURL(ctx, stored, fileLinkLifetime)
+	}
+	if err != nil {
+		return ""
+	}
+
+	return link
+}
+
+// shownFile is a stored file in a form.
+type shownFile struct {
+	Name string
+	// URL is empty when the disk gives none.
+	URL string
+}
+
+func showFile(ctx context.Context, disk, stored string) *shownFile {
+	if stored == "" {
+		return nil
+	}
+
+	return &shownFile{Name: path.Base(stored), URL: fileURL(ctx, disk, stored)}
+}
+
+// fileChange is what a request does to the file of one column.
+type fileChange struct {
+	disk      string
+	directory string
+	// old is the column's value before the request.
+	old    string
+	upload *web.Upload
+	remove bool
+	// stored is the new file's path, once store has run.
+	stored string
+}
+
+// changed reports whether the column gets another value, which is then stored.
+func (c *fileChange) changed() bool { return c.upload != nil || c.remove && c.old != "" }
+
+func (c *fileChange) store(ctx context.Context) (err error) {
+	if c.upload != nil {
+		c.stored, err = c.upload.Store(ctx, storage.Use(c.disk), c.directory)
+	}
+
+	return err
+}
+
+// undo deletes the new file, for when the row wasn't saved. The request may
+// have been canceled by then.
+func (c *fileChange) undo(ctx context.Context) { deleteFile(ctx, c.disk, c.stored) }
+
+// removeUnused deletes a file that a row of T named in the column, unless
+// another row still does. Call it after the row is saved or deleted.
+func removeUnused[T any](ctx context.Context, disk, column, stored string) {
+	if stored == "" || isLink(stored) {
+		return
+	}
+	used, err := model.Query[T]().WhereEq(column, stored).Exists(ctx)
+	if err != nil {
+		slog.WarnContext(ctx, "super admin: a file wasn't deleted", "path", stored, "error", err)
+		return
+	}
+	if !used {
+		deleteFile(ctx, disk, stored)
+	}
+}
+
+// deleteFile deletes a file. A failure only leaves a file behind, so it is
+// logged and the request goes on.
+func deleteFile(ctx context.Context, disk, stored string) {
+	if stored == "" || isLink(stored) {
+		return
+	}
+	if err := storage.Use(disk).Delete(context.WithoutCancel(ctx), stored); err != nil {
+		slog.WarnContext(ctx, "super admin: a file wasn't deleted", "path", stored, "error", err)
+	}
+}

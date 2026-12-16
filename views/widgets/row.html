@@ -1,0 +1,2 @@
+{{/* Widgets in a row or a stack. Receives Class and Cells (Class, HTML). */ -}}
+<div class="{{.Class}}">{{range .Cells}}{{if .HTML}}<div class="min-w-0 {{.Class}}">{{.HTML}}</div>{{end}}{{end}}</div>

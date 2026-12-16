@@ -1,0 +1,10 @@
+{{/* A Table. Receives Headers, Rows (lists of HTML), Empty, Span. */ -}}
+<div class="widget-table relative overflow-x-auto">
+    <table class="glass-table">
+        {{if .Headers}}<thead><tr>{{range .Headers}}<th>{{.}}</th>{{end}}</tr></thead>{{end}}
+        <tbody>
+            {{range .Rows}}<tr>{{range .}}<td>{{.}}</td>{{end}}</tr>
+            {{else}}<tr><td colspan="{{.Span}}" class="text-center text-gray-400 py-8">{{.Empty}}</td></tr>{{end}}
+        </tbody>
+    </table>
+</div>

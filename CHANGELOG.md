@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+### Phase 7
+
+- Extensions: `Admin.Extend` installs an `Extension`, which adds menu items, permissions, routes, resources, views, assets, stylesheets and scripts through a `Registrar`. Mistakes stop the application at startup.
+- `admin:import` adds the menu items and permissions of the extensions. The page **Admin > Extensions** lists them and does the same with a button.
+- `Page` responds with a widget in the panel's layout.
+- Extension `extensions/logviewer`: reads, searches, downloads and deletes the files in `storage/logs`.
+- Extension `extensions/scheduling`: lists the scheduled tasks with their next and last runs. `AllowRun` adds a button that runs a console command.
+- `adminStyles` and `adminScripts` also return the files of the extensions.
+
+### Phase 6
+
+- Two-factor login with an authenticator app (TOTP), from the admin's name in the top bar. Each code works once, an account may try 5 codes and then one every 3 minutes, and 8 recovery codes replace a lost phone. The mode is off, optional or required.
+- Turning two-factor login on or off ends the account's other sessions and "Remember me" logins.
+- The Users list shows who uses two-factor login, and an admin can reset it for someone else.
+- Operation log of every request of an admin, with a page to search, filter, export and delete. Passwords, tokens, two-factor codes, password inputs and `json:"-"` fields are left out.
+- Templates: `Admin.Template` adds a look with its own stylesheets, scripts and views, which may extend another one. Admins switch under **Admin > Templates**. Mistakes stop the application at startup.
+- Panel settings page for the panel's name, the two-factor mode and what the operation log records. The choices replace the environment's.
+- `admin:two-factor`, `admin:template`, and `admin:menu`, which adds the resources and pages that the menu lacks. Run it after you upgrade.
+- `ADMIN_TEMPLATE`, `ADMIN_TWO_FACTOR`, `ADMIN_TWO_FACTOR_ISSUER` and `ADMIN_OPERATION_LOG`.
+- The view functions `adminStyles` and `adminScripts`.
+- **Changed:** the admin's name in the top bar opens a menu with User setting, Two-factor login and Log out.
+- **Changed:** `admin:install` also adds the operation log, the templates and the panel settings to a new menu.
+- **Changed:** copies of the views `layout` and `login` need `adminStyles` to show a template's styles, and a copy of `partials.header` needs a link to the two-factor page.
+
 ### Phase 5
 
 - Every row has a detail page at `/<slug>/{id}`, with a **View** button in the list and on the edit form. Without configuration it shows the fields of the list and the form, except password and hidden inputs.

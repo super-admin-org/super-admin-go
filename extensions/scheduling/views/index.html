@@ -1,0 +1,75 @@
+{{/*
+    The scheduled tasks. Receives a map with AllowRun, Shared (whether the scheduler writes to the same cache),
+    and Tasks (Key, Title, Command, Expression, Words, Next, In, Flags, Last, Refusal).
+*/}}
+{{if not .Shared}}
+<div class="glass-alert-warning mb-4" role="status">The scheduler is a process of its own, and the application's cache store isn't shared between processes. Set <code>CACHE_STORE</code> to <code>database</code> or <code>redis</code> to see its runs here.</div>
+{{end}}
+
+<div class="glass-card">
+    <div class="px-5 py-3 border-b border-gray-200/30">
+        <h3 class="text-sm font-semibold text-gray-700">Tasks <span class="text-gray-400 font-normal">({{len .Tasks}})</span></h3>
+        <p class="text-xs text-gray-500">Times are in UTC, as the scheduler uses. The tasks run only while <code>schedule:run</code> runs every minute, or <code>schedule:work</code>.</p>
+    </div>
+
+    <div class="relative overflow-x-auto">
+        <table class="glass-table">
+            <thead>
+                <tr><th>Task</th><th>Schedule</th><th>Next run</th><th>Last run</th>{{if .AllowRun}}<th class="text-right">Actions</th>{{end}}</tr>
+            </thead>
+            <tbody>
+                {{range .Tasks}}
+                <tr>
+                    <td>
+                        <div class="font-medium text-gray-800 break-all">{{.Title}}</div>
+                        {{with .Command}}<div class="text-xs font-mono text-gray-500 break-all">{{.}}</div>{{end}}
+                        {{with .Flags}}<div class="flex flex-wrap gap-1 mt-1">{{range .}}<span class="badge bg-secondary">{{.}}</span>{{end}}</div>{{end}}
+                    </td>
+                    <td>
+                        <code class="whitespace-nowrap">{{.Expression}}</code>
+                        {{with .Words}}<div class="text-xs text-gray-500">{{.}}</div>{{end}}
+                    </td>
+                    <td class="whitespace-nowrap">
+                        {{or .Next "Never"}}
+                        {{with .In}}<div class="text-xs text-gray-500">{{.}}</div>{{end}}
+                    </td>
+                    <td>
+                        {{with .Last}}
+                        <div class="flex items-center gap-2 whitespace-nowrap">
+                            {{if .Running}}<span class="badge bg-info">Running</span>{{else if .Failed}}<span class="badge bg-danger">Failed</span>{{else}}<span class="badge bg-success">OK</span>{{end}}
+                            {{.Started.Format "2006-01-02 15:04:05"}}
+                        </div>
+                        <div class="text-xs text-gray-500">by {{or .By "the scheduler"}}{{if not .Running}} · {{.Took}}{{if .ExitCode}} · exit code {{.ExitCode}}{{end}}{{end}}</div>
+                        {{if or .Error .Output}}
+                        <details class="mt-1">
+                            <summary class="text-xs text-primary-600 cursor-pointer">Output</summary>
+                            {{with .Error}}<pre class="text-xs whitespace-pre-wrap break-words text-red-600">{{.}}</pre>{{end}}
+                            {{with .Output}}<pre class="text-xs whitespace-pre-wrap break-words text-gray-700 max-h-96 overflow-y-auto">{{.}}</pre>{{end}}
+                        </details>
+                        {{end}}
+                        {{else}}
+                        <span class="text-gray-400">Not known</span>
+                        {{end}}
+                    </td>
+                    {{if $.AllowRun}}
+                    <td class="text-right">
+                        {{$run := route "admin.scheduling.run"}}
+                        {{if .Refusal}}
+                        <button type="button" class="glass-btn glass-btn-secondary glass-btn-xs opacity-50 cursor-not-allowed" disabled title="{{.Refusal}}"><i class="icon-play"></i> Run</button>
+                        {{else if adminCan "POST" $run}}
+                        <form method="POST" action="{{$run}}" class="inline" onsubmit="return confirm('Run this task now?')">
+                            {{csrfField}}
+                            <input type="hidden" name="task" value="{{.Key}}">
+                            <button type="submit" class="glass-btn glass-btn-primary glass-btn-xs"><i class="icon-play"></i> Run</button>
+                        </form>
+                        {{end}}
+                    </td>
+                    {{end}}
+                </tr>
+                {{else}}
+                <tr><td colspan="5" class="text-center text-gray-400 py-8">No scheduled tasks. Add them in commands/schedule.go.</td></tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</div>

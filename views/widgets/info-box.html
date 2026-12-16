@@ -1,0 +1,11 @@
+{{/* An InfoBox. Receives Title, Value, Icon, Class, URL, Link. */ -}}
+<div class="glass-card h-full flex flex-col overflow-hidden">
+    <div class="p-4 flex items-center gap-4 flex-1">
+        {{with .Icon}}<div class="w-12 h-12 rounded-xl flex items-center justify-center text-xl shrink-0 {{$.Class}}"><i class="{{.}}"></i></div>{{end}}
+        <div class="min-w-0">
+            <div class="text-2xl font-bold text-gray-800">{{.Value}}</div>
+            <div class="text-sm text-gray-500">{{.Title}}</div>
+        </div>
+    </div>
+    {{with .URL}}<a href="{{.}}" class="block px-4 py-2 border-t border-gray-200/30 text-sm text-primary-600 no-underline hover:bg-white/40" aria-label="{{$.Link}}: {{$.Title}}">{{$.Link}} <i class="icon-arrow-circle-right ml-1"></i></a>{{end}}
+</div>

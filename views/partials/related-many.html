@@ -1,0 +1,29 @@
+{{/* A table with related rows. Receives an admin.relatedMany: Title, Name, Slug (empty when the rows have no pages), Headers, Rows, Total, Paginator, Span. */}}
+{{$slug := .Slug}}
+<div class="glass-card" id="related-{{.Name}}">
+    <div class="px-5 py-3 border-b border-gray-200/30">
+        <h3 class="text-sm font-semibold text-gray-700">{{.Title}} <span class="text-gray-400 font-normal">({{.Total}})</span></h3>
+    </div>
+    <div class="relative overflow-x-auto">
+        <table class="glass-table">
+            <thead><tr>
+                {{range .Headers}}{{template "admin::partials.grid-header" .}}{{end}}
+                {{if $slug}}<th class="text-right">Actions</th>{{end}}
+            </tr></thead>
+            <tbody>
+                {{range .Rows}}
+                <tr>
+                    {{range .Cells}}<td>{{template "admin::partials.cell" .}}</td>{{end}}
+                    {{if $slug}}<td class="text-right whitespace-nowrap">
+                        {{$show := route (print "admin." $slug ".show") "id" .ID}}
+                        {{if adminCan "GET" $show}}<a href="{{$show}}" class="glass-btn glass-btn-secondary glass-btn-xs" title="View"><i class="icon-eye"></i><span class="sr-only">View</span></a>{{end}}
+                    </td>{{end}}
+                </tr>
+                {{else}}
+                <tr><td colspan="{{.Span}}" class="text-center text-gray-400 py-8">No rows yet.</td></tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+    {{if gt .Paginator.LastPage 1}}<div class="flex justify-end px-5 py-3 border-t border-gray-200/30">{{template "admin::partials.pagination" .Paginator}}</div>{{end}}
+</div>

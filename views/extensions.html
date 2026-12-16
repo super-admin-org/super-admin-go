@@ -1,0 +1,38 @@
+{{/*
+    The installed extensions. Receives a map with Title and Extensions (Name, Title, Description, URL,
+    Menu, Permissions, Missing).
+*/}}
+{{template "admin::layout" .}}
+
+{{define "title"}}{{.Title}} | {{adminTitle}}{{end}}
+
+{{define "content"}}
+<p class="text-sm text-gray-600 mb-5">The application installs extensions in <code>bootstrap/app.go</code>. Import one to add its menu items and permissions.</p>
+
+<div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+    {{range .Extensions}}
+    <div class="glass-card p-5 flex flex-col gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-semibold text-gray-800">{{.Title}}</h3>
+            {{if .Missing}}<span class="badge bg-warning">Not imported</span>{{else}}<span class="badge bg-success">Imported</span>{{end}}
+        </div>
+        <p class="text-xs font-mono text-gray-400">{{.Name}}</p>
+        {{with .Description}}<p class="text-sm text-gray-600">{{.}}</p>{{end}}
+        <p class="text-xs text-gray-500">Menu items: {{.Menu}} · Permissions: {{.Permissions}}{{with .Missing}} · Missing: {{.}}{{end}}</p>
+
+        <div class="mt-auto pt-2 flex flex-wrap gap-2">
+            {{if .URL}}{{if adminCan "GET" .URL}}
+            <a href="{{.URL}}" class="glass-btn glass-btn-secondary text-sm"><i class="icon-external-link-alt"></i> Open</a>
+            {{end}}{{end}}
+            {{$import := route "admin.auth.extensions.import" "extension" .Name}}
+            {{if and .Missing (adminCan "POST" $import)}}
+            <form method="POST" action="{{$import}}">
+                {{csrfField}}
+                <button type="submit" class="glass-btn glass-btn-primary text-sm"><i class="icon-download"></i> Import</button>
+            </form>
+            {{end}}
+        </div>
+    </div>
+    {{end}}
+</div>
+{{end}}

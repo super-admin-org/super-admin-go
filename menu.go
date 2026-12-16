@@ -249,8 +249,8 @@ func removeMenu(ctx context.Context, item *Menu) error {
 }
 
 // panelMenu is the Admin group's items.
-func panelMenu() []Menu {
-	return []Menu{
+func (a *Admin) panelMenu() []Menu {
+	items := []Menu{
 		{Title: "Users", Icon: "icon-users", URI: ptr("auth/users")},
 		{Title: "Roles", Icon: "icon-user", URI: ptr("auth/roles")},
 		{Title: "Permission", Icon: "icon-ban", URI: ptr("auth/permissions")},
@@ -259,6 +259,15 @@ func panelMenu() []Menu {
 		{Title: "Templates", Icon: "icon-palette", URI: ptr("auth/templates")},
 		{Title: "Panel settings", Icon: "icon-sliders-h", URI: ptr("auth/panel")},
 	}
+	if len(a.installed) > 0 {
+		items = append(items, Menu{Title: "Extensions", Icon: "icon-puzzle-piece", URI: ptr("auth/extensions")})
+	}
+
+	return items
+}
+
+func menuItem(res Resource) Menu {
+	return Menu{Title: res.Title(), Icon: res.icon(), URI: ptr(res.Slug())}
 }
 
 func menuPath(item Menu) string { return strings.Trim(deref(item.URI), "/") }
@@ -306,7 +315,10 @@ func (a *Admin) fillMenu(ctx context.Context, rows []Menu, own bool) ([]string, 
 	if own {
 		items := []Menu{{Title: "Dashboard", Icon: "icon-chart-bar", URI: ptr("/")}}
 		for _, res := range a.resources {
-			items = append(items, Menu{Title: res.Title(), Icon: res.icon(), URI: ptr(res.Slug())})
+			items = append(items, menuItem(res))
+		}
+		for _, e := range a.installed {
+			items = append(items, e.menuItems()...)
 		}
 		for _, item := range items {
 			if itemFor(rows, menuPath(item)) != nil {
@@ -321,7 +333,7 @@ func (a *Admin) fillMenu(ctx context.Context, rows []Menu, own bool) ([]string, 
 
 	var missing []Menu
 	parent := int64(-1)
-	for _, item := range panelMenu() {
+	for _, item := range a.panelMenu() {
 		if found := itemFor(rows, menuPath(item)); found == nil {
 			missing = append(missing, item)
 		} else if parent < 0 {

@@ -1,0 +1,43 @@
+{{/* A list's scopes and filter panel. Receives the admin.gridPage. The inputs belong to the form of the search box. */}}
+{{with .Tools.Scopes}}
+<div class="glass-tabs px-5 pt-2">
+    {{range .}}<a href="{{.URL}}" class="glass-tab no-underline{{if .Active}} glass-tab-active{{end}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+</div>
+{{end}}
+
+{{if .Tools.Filters}}
+<div id="grid-filter" class="filter-box px-5 py-4 border-b border-gray-200/30{{if not .Tools.Filtered}} hidden{{end}}">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {{range $f := .Tools.Filters}}
+        <div>
+            {{if eq .Input "range" "checkboxes"}}<span class="block mb-1 text-xs font-medium text-gray-600">{{.Label}}</span>
+            {{else}}<label for="{{.Name}}" class="block mb-1 text-xs font-medium text-gray-600">{{.Label}}</label>{{end}}
+
+            {{if eq .Input "range"}}
+            <div class="flex items-center gap-2">
+                <input type="{{.Type}}" name="{{.Name}}[from]" value="{{.From}}"{{with .Step}} step="{{.}}"{{end}} form="grid-form" aria-label="{{.Label}}, from" class="glass-input text-sm">
+                <span class="text-gray-400">–</span>
+                <input type="{{.Type}}" name="{{.Name}}[to]" value="{{.To}}"{{with .Step}} step="{{.}}"{{end}} form="grid-form" aria-label="{{.Label}}, to" class="glass-input text-sm">
+            </div>
+            {{else if eq .Input "checkboxes"}}
+            <div class="flex flex-wrap gap-x-4 gap-y-1 pt-1">
+                {{range .Options}}<label class="inline-flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" name="{{$f.Name}}" value="{{.Value}}" form="grid-form"{{if .Selected}} checked{{end}}> {{.Label}}</label>{{end}}
+            </div>
+            {{else if eq .Input "select"}}
+            <select id="{{.Name}}" name="{{.Name}}" form="grid-form" class="glass-select text-sm">
+                <option value="">All</option>
+                {{range .Options}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+            </select>
+            {{else}}
+            <input id="{{.Name}}" type="{{.Type}}" name="{{.Name}}" value="{{.Value}}"{{with .Step}} step="{{.}}"{{end}} form="grid-form" class="glass-input text-sm">
+            {{end}}
+            {{with .Error}}<p class="mt-1 text-xs text-red-600" role="alert">{{.}}</p>{{end}}
+        </div>
+        {{end}}
+    </div>
+    <div class="flex items-center gap-2 mt-4">
+        <button type="submit" form="grid-form" class="glass-btn glass-btn-primary text-sm"><i class="icon-filter"></i> Apply</button>
+        <a href="{{.Tools.ResetURL}}" class="glass-btn glass-btn-secondary text-sm"><i class="icon-undo"></i> Reset</a>
+    </div>
+</div>
+{{end}}

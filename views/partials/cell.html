@@ -1,0 +1,8 @@
+{{/* One table cell. Receives an admin.gridCell: Text, HTML, Tags (Text, Class), Icon ("yes", "no"), Image, URL. */ -}}
+{{if .URL}}<a href="{{.URL}}" class="text-primary-600 hover:underline">{{end}}
+{{- if .HTML}}{{.HTML}}
+{{- else if .Image}}<img src="{{.Image}}" alt="" loading="lazy" class="h-10 w-auto rounded-md">
+{{- else if .Icon}}<i class="{{if eq .Icon "yes"}}icon-check text-emerald-600{{else}}icon-times text-gray-400{{end}}" title="{{.Text}}"></i><span class="sr-only">{{.Text}}</span>
+{{- else if .Tags}}{{range .Tags}}<span class="{{.Class}} mr-1 mb-1">{{.Text}}</span>{{end}}
+{{- else}}{{.Text}}{{end}}
+{{- if .URL}}</a>{{end -}}

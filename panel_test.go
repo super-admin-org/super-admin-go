@@ -12,6 +12,7 @@ import (
 	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/db/mysql"
 	"go.laravel.com/db/postgres"
@@ -87,6 +88,13 @@ func newPanelWith(t *testing.T, options laravel.Options, with ...laraveltest.Opt
 		{Name: "2026_12_16_000000_create_events_table", Run: createEventsTable},
 		{Name: "2026_12_16_000001_create_talks_tables", Run: createTalksTables},
 		{Name: "2026_12_16_000002_create_products_tables", Run: createProductsTables},
+	}
+	if options.Configure == nil {
+		// Uploads go to a folder that is deleted after the test.
+		uploads := t.TempDir()
+		options.Configure = func(cfg *config.Config, _ *config.Env) {
+			cfg.Filesystems.Disks["public"] = config.LocalDisk{Root: uploads, Mount: "/storage", Public: true}
+		}
 	}
 	options.Drivers = []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver}
 	with = append([]laraveltest.Option{

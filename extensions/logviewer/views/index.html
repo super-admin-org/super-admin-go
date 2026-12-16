@@ -1,0 +1,89 @@
+{{/*
+    The log files and the entries of one. Receives a logviewer page: Files (Name, Size, Modified, URL, Active),
+    File, Today, Writes, Entries (Time, Level, Badge, Message, Attrs), Level, Levels, Search, Latest, Older,
+    Download, Partly.
+*/}}
+{{if not .Writes}}
+<div class="glass-alert-warning mb-4" role="status">The application doesn't write log files. Add the daily channel in its environment, such as <code>LOG_CHANNEL=stderr,daily</code>, and restart it.</div>
+{{end}}
+
+<div class="grid gap-5 lg:grid-cols-4">
+    <div class="glass-card lg:col-span-1 self-start">
+        <h3 class="px-5 py-3 text-sm font-semibold text-gray-700 border-b border-gray-200/30">Files</h3>
+        <ul class="p-2 space-y-0.5 max-h-96 overflow-y-auto">
+            {{range .Files}}
+            <li>
+                <a href="{{.URL}}" class="block px-3 py-2 rounded-lg no-underline {{if .Active}}bg-primary-500/10 text-primary-700{{else}}text-gray-700 hover:bg-white/40{{end}}"{{if .Active}} aria-current="page"{{end}}>
+                    <span class="block text-sm font-medium break-all">{{.Name}}</span>
+                    <span class="block text-xs text-gray-500">{{.Size}} · {{.Modified}}</span>
+                </a>
+            </li>
+            {{else}}
+            <li class="px-3 py-2 text-sm text-gray-500">No log files yet.</li>
+            {{end}}
+        </ul>
+    </div>
+
+    {{if .File}}
+    <div class="glass-card lg:col-span-3 min-w-0">
+        <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b border-gray-200/30">
+            <h3 class="text-sm font-semibold text-gray-700 break-all">{{.File}}</h3>
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{.Latest}}" class="glass-btn glass-btn-secondary text-sm"><i class="icon-sync"></i> Latest</a>
+                {{if adminCan "GET" .Download}}
+                <a href="{{.Download}}" class="glass-btn glass-btn-secondary text-sm"><i class="icon-download"></i> Download</a>
+                {{end}}
+                {{$destroy := route "admin.log-viewer.destroy" "file" .File}}
+                {{if adminCan "DELETE" $destroy}}
+                <form method="POST" action="{{$destroy}}" onsubmit="return confirm('{{if .Today}}Empty this file? Its entries are lost.{{else}}Delete this file?{{end}}')">
+                    {{csrfField}}
+                    {{methodField "DELETE"}}
+                    <button type="submit" class="glass-btn glass-btn-danger text-sm"><i class="icon-trash"></i> {{if .Today}}Empty{{else}}Delete{{end}}</button>
+                </form>
+                {{end}}
+            </div>
+        </div>
+
+        <form method="GET" action="{{route "admin.log-viewer.show" "file" .File}}" class="flex flex-wrap items-center gap-2 px-5 py-3 border-b border-gray-200/30">
+            <select name="level" class="glass-select text-sm" style="width: 9rem" aria-label="Level" onchange="this.form.requestSubmit()">
+                <option value="">All levels</option>
+                {{range .Levels}}<option value="{{.}}"{{if eq . $.Level}} selected{{end}}>{{.}}</option>{{end}}
+            </select>
+            <input type="search" name="q" value="{{.Search}}" placeholder="Search the entries" class="glass-input text-sm" style="width: 16rem" aria-label="Search the entries">
+            <button type="submit" class="glass-btn glass-btn-primary text-sm"><i class="icon-search"></i> Search</button>
+        </form>
+
+        {{range .Entries}}
+        <details class="border-b border-gray-200/30">
+            <summary class="flex flex-wrap sm:flex-nowrap items-start gap-x-3 gap-y-1 px-5 py-2.5 cursor-pointer text-sm">
+                {{if .Level}}<span class="badge {{.Badge}} shrink-0">{{.Level}}</span>{{end}}
+                <span class="order-last basis-full sm:order-none sm:basis-0 sm:grow min-w-0 truncate text-gray-800">{{.Message}}</span>
+                {{with .Time}}<time class="shrink-0 ml-auto text-xs text-gray-500 whitespace-nowrap">{{.}}</time>{{end}}
+            </summary>
+            <div class="px-5 pb-4 space-y-2">
+                <pre class="text-xs whitespace-pre-wrap break-words text-gray-800">{{.Message}}</pre>
+                {{if .Attrs}}
+                <dl class="space-y-1.5">
+                    {{range .Attrs}}
+                    <div class="sm:flex gap-3">
+                        <dt class="text-xs font-mono text-gray-500 sm:w-40 shrink-0 break-all">{{.Key}}</dt>
+                        <dd class="flex-1 min-w-0"><pre class="text-xs whitespace-pre-wrap break-words text-gray-700">{{.Value}}</pre></dd>
+                    </div>
+                    {{end}}
+                </dl>
+                {{end}}
+            </div>
+        </details>
+        {{else}}
+        <p class="text-center text-sm text-gray-400 py-8">{{if .Partly}}No entry matches in this part of the file.{{else if or .Level .Search}}No entry matches.{{else}}No entries.{{end}}</p>
+        {{end}}
+
+        <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+            <p class="text-xs text-gray-500">The latest entries come first.{{if .Partly}} The file is large, so the search stopped early. Older continues it.{{end}}</p>
+            <nav class="flex gap-2" aria-label="Pages">
+                {{with .Older}}<a href="{{.}}" class="glass-btn glass-btn-secondary text-sm">Older <i class="icon-arrow-right"></i></a>{{end}}
+            </nav>
+        </div>
+    </div>
+    {{end}}
+</div>

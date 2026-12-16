@@ -1,0 +1,9 @@
+{{/* A Box. Receives Title, Content, Footer, Collapsible, Collapsed. */ -}}
+{{if .Collapsible}}<details class="glass-card widget-box"{{if not .Collapsed}} open{{end}}>
+    <summary class="flex items-center justify-between px-5 py-3 cursor-pointer"><span class="text-sm font-semibold text-gray-700">{{.Title}}</span><i class="icon-chevron-down text-xs text-gray-400"></i></summary>
+{{else}}<div class="glass-card widget-box">
+    {{with .Title}}<h3 class="px-5 py-3 text-sm font-semibold text-gray-700">{{.}}</h3>{{end}}
+{{end}}
+    <div class="widget-box-body{{if .Title}} border-t border-gray-200/30{{end}}">{{.Content}}</div>
+    {{with .Footer}}<div class="px-5 py-3 border-t border-gray-200/30 text-sm text-gray-600">{{.}}</div>{{end}}
+{{if .Collapsible}}</details>{{else}}</div>{{end -}}

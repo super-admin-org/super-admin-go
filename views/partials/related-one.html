@@ -1,0 +1,16 @@
+{{/* A panel with one related row. Receives an admin.relatedOne: Title, Found, Slug (empty when the row has no page), ID, Fields, Tools, Panels. */}}
+<div class="glass-card show-panel">
+    <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b border-gray-200/30">
+        <h3 class="text-sm font-semibold text-gray-700">{{.Title}}</h3>
+        <div class="flex flex-wrap items-center gap-2">
+            {{template "admin::partials.show-tools" .Tools}}
+            {{if and .Found .Slug}}
+            {{$show := route (print "admin." .Slug ".show") "id" .ID}}
+            {{if adminCan "GET" $show}}<a href="{{$show}}" class="glass-btn glass-btn-secondary text-sm"><i class="icon-eye"></i> View</a>{{end}}
+            {{end}}
+        </div>
+    </div>
+    {{if .Found}}{{if .Fields}}{{template "admin::partials.show-fields" .Fields}}{{end}}
+    {{else}}<p class="px-5 py-4 text-sm text-gray-400">None.</p>{{end}}
+</div>
+{{range .Panels}}{{.}}{{end}}

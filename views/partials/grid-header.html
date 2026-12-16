@@ -1,0 +1,6 @@
+{{/* A column heading of a list. Receives an admin.gridHeader: Label, SortURL (empty when the column can't be sorted), Sorted ("asc", "desc"). */ -}}
+<th class="whitespace-nowrap"{{if .Sorted}} aria-sort="{{.Sorted}}ending"{{end}}>
+    {{if .SortURL}}<a href="{{.SortURL}}" class="inline-flex items-center gap-1 no-underline text-gray-500 hover:text-primary-600">{{.Label}}
+        <i class="{{if eq .Sorted "asc"}}icon-sort-up text-primary-500{{else if eq .Sorted "desc"}}icon-sort-down text-primary-500{{else}}icon-sort text-gray-300{{end}}"></i></a>
+    {{else}}{{.Label}}{{end}}
+</th>
