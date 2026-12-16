@@ -428,8 +428,6 @@ func (ff *FormField[T]) choosing() bool {
 	return slices.Contains([]string{"select", "radio", "multiselect", "checkboxes"}, ff.input)
 }
 
-func (ff *FormField[T]) many() bool { return ff.input == "multiselect" || ff.input == "checkboxes" }
-
 func (ff *FormField[T]) uploads() bool { return ff.input == "file" || ff.input == "image" }
 
 // check returns the field's mistake, if it has one.

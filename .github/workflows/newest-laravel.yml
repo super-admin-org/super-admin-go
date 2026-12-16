@@ -1,0 +1,26 @@
+# Laravel for Go may change its API between releases. This workflow finds out
+# before an application does. It is separate from the tests, so a new release of
+# the framework doesn't block a pull request.
+name: Newest Laravel for Go
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go get go.laravel.com@latest
+      - run: go mod tidy
+      - run: go list -m go.laravel.com
+      - run: go vet ./...
+      - run: go test -count=1 ./...

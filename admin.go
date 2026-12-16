@@ -25,7 +25,7 @@ import (
 )
 
 // Version is the package version shown in the panel.
-const Version = "0.0.1-spike"
+const Version = "0.1.0"
 
 //go:embed views
 var views embed.FS

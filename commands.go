@@ -540,6 +540,7 @@ func askForPassword(ctx context.Context, out *console.Console) (string, error) {
 	for {
 		password, err := out.Secret(ctx, "Password", console.Required(), console.Validate(func(password string) error {
 			if len(password) > hash.MaxBytes {
+				//lint:ignore ST1005 The console shows it as a sentence.
 				return fmt.Errorf("Use at most %d bytes.", hash.MaxBytes)
 			}
 
@@ -562,6 +563,7 @@ func askForPassword(ctx context.Context, out *console.Console) (string, error) {
 func atMost(characters int) func(string) error {
 	return func(answer string) error {
 		if utf8.RuneCountInString(answer) > characters {
+			//lint:ignore ST1005 The console shows it as a sentence.
 			return fmt.Errorf("Use at most %d characters.", characters)
 		}
 

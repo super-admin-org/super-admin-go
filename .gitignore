@@ -1,1 +1,6 @@
 node_modules/
+
+# The example application
+/examples/demo/.env
+/examples/demo/demo.sqlite*
+/examples/demo/storage/
