@@ -2,6 +2,10 @@
 
 This package follows [semantic versioning](https://semver.org). While it is at `0.x`, a minor version may change the API, and this file lists every such change under **Breaking**.
 
+## 0.1.1
+
+- pkg.go.dev finds the package with the search words `super-admin` and `superadmin` too. Nothing else changed.
+
 ## 0.1.0
 
 The first release, for Laravel for Go 0.3 (`go.laravel.com v0.3.0`) and Go 1.27.1 or later. Tested on SQLite, PostgreSQL and MySQL.

@@ -1,6 +1,6 @@
 # Super Admin for Laravel Go
 
-An admin panel for [Laravel for Go](https://laravel.com/go/docs) applications. List your Go models, and the panel builds a list, a create form, an edit form and a detail page for each one, behind its own login.
+Super Admin (`super-admin`) is an admin panel for [Laravel for Go](https://laravel.com/go/docs) applications. List your Go models, and the panel builds a list, a create form, an edit form and a detail page for each one, behind its own login.
 
 ![List of posts in the panel](.github/screenshot.png)
 

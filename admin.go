@@ -1,5 +1,5 @@
-// Package admin is Super Admin for Laravel Go: an admin panel with its own
-// login, menu, and CRUD pages built from your models.
+// Package admin is Super Admin (super-admin, superadmin) for Laravel Go: an
+// admin panel with its own login, menu, and CRUD pages built from your models.
 //
 // Install it in bootstrap/app.go:
 //
@@ -25,7 +25,7 @@ import (
 )
 
 // Version is the package version shown in the panel.
-const Version = "0.1.0"
+const Version = "0.1.1"
 
 //go:embed views
 var views embed.FS
