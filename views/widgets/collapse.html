@@ -1,0 +1,9 @@
+{{/* A Collapse. Receives Name and Items (Title, Content, Open). */ -}}
+<div class="glass-card widget-collapse">
+    {{range .Items}}
+    <details name="{{$.Name}}" class="widget-collapse-item"{{if .Open}} open{{end}}>
+        <summary class="flex items-center justify-between px-5 py-3 cursor-pointer text-sm font-semibold text-gray-700">{{.Title}}<i class="icon-chevron-down text-xs text-gray-400"></i></summary>
+        <div class="widget-box-body border-t border-gray-200/30">{{.Content}}</div>
+    </details>
+    {{end}}
+</div>

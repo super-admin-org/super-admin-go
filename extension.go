@@ -52,7 +52,7 @@ type Registrar struct {
 	app         *laravel.Registrar
 
 	resources   []Resource
-	menu        []Menu
+	menu        []menuEntry
 	permissions []Permission
 	routes      []func(route *routing.Router)
 	assets      fs.FS
@@ -86,7 +86,70 @@ func (e *Registrar) Resource(resources ...Resource) {
 // such as "icon-archive", and the path is below the panel's, such as
 // "backups". Resources have an item of their own.
 func (e *Registrar) Menu(title, icon, path string) {
-	e.menu = append(e.menu, Menu{Title: title, Icon: icon, URI: ptr(strings.Trim(path, "/"))})
+	e.menu = append(e.menu, menuEntry{Menu: Menu{Title: title, Icon: icon, URI: ptr(strings.Trim(path, "/"))}})
+}
+
+// MenuGroup adds an item without a page of its own, which opens the items that
+// SubMenu adds below it:
+//
+//	panel.MenuGroup("Backups", "icon-archive")
+//	panel.SubMenu("Backups", "Files", "icon-file", "backups/files")
+func (e *Registrar) MenuGroup(title, icon string) {
+	e.menu = append(e.menu, menuEntry{Menu: Menu{Title: title, Icon: icon, URI: ptr("")}, isGroup: true})
+}
+
+// SubMenu adds an item below the MenuGroup of the extension that has the title
+// group.
+func (e *Registrar) SubMenu(group, title, icon, path string) {
+	e.menu = append(e.menu, menuEntry{Menu: Menu{Title: title, Icon: icon, URI: ptr(strings.Trim(path, "/"))}, group: group})
+}
+
+// menuEntry is a menu item that an extension adds.
+type menuEntry struct {
+	Menu
+	// isGroup is whether the item opens others instead of a page, and group
+	// is the title of the group the item is in, or "".
+	isGroup bool
+	group   string
+}
+
+// in returns the row of rows that is the item, or nil. A group is an item at
+// the top of the menu with its title and no page.
+func (m menuEntry) in(rows []Menu) *Menu {
+	if !m.isGroup {
+		return itemFor(rows, menuPath(m.Menu))
+	}
+	i := slices.IndexFunc(rows, func(row Menu) bool {
+		return row.ParentID == 0 && menuPath(row) == "" && strings.EqualFold(row.Title, m.Title)
+	})
+	if i < 0 {
+		return nil
+	}
+
+	return &rows[i]
+}
+
+// addEntries adds the entries that rows, the whole menu, lacks, at its end,
+// each in its group, and returns the rows with them. create stores an item.
+func addEntries(rows []Menu, entries []menuEntry, create func(item *Menu) error) ([]Menu, error) {
+	for _, entry := range entries {
+		if entry.in(rows) != nil {
+			continue
+		}
+		item := entry.Menu
+		item.Order = nextOrder(rows)
+		if entry.group != "" {
+			if parent := (menuEntry{Menu: Menu{Title: entry.group}, isGroup: true}).in(rows); parent != nil {
+				item.ParentID = parent.ID
+			}
+		}
+		if err := create(&item); err != nil {
+			return rows, err
+		}
+		rows = append(rows, item)
+	}
+
+	return rows, nil
 }
 
 // Permission adds a permission that allows the paths, which are below the
@@ -164,12 +227,15 @@ func (a *Admin) registerExtensions(app *laravel.Registrar) error {
 // check finds mistakes in what the extension added. taken holds the slugs of
 // the permissions of the extensions before it.
 func (e *Registrar) check(taken map[string]bool) error {
-	for _, item := range e.menu {
-		if item.Title == "" || item.Icon == "" || menuPath(item) == "" {
+	for i, item := range e.menu {
+		if item.Title == "" || item.Icon == "" || menuPath(item.Menu) == "" && !item.isGroup {
 			return errors.New("a menu item needs a title, an icon, and a path")
 		}
 		if err := fits(50, item.Title, item.Icon); err != nil {
 			return err
+		}
+		if item.group != "" && !slices.ContainsFunc(e.menu[:i], func(other menuEntry) bool { return other.isGroup && other.Title == item.group }) {
+			return fmt.Errorf("the menu item %q is in the group %q, which MenuGroup must add first", item.Title, item.group)
 		}
 	}
 	for _, permission := range e.permissions {
@@ -266,10 +332,10 @@ func (a *Admin) extensionAssets(ctx context.Context, files func(e *Registrar) []
 }
 
 // menuItems returns every menu item of the extension.
-func (e *Registrar) menuItems() []Menu {
+func (e *Registrar) menuItems() []menuEntry {
 	items := slices.Clone(e.menu)
 	for _, res := range e.resources {
-		items = append(items, menuItem(res))
+		items = append(items, menuEntry{Menu: menuItem(res)})
 	}
 
 	return items
@@ -277,13 +343,13 @@ func (e *Registrar) menuItems() []Menu {
 
 // missing returns the extension's menu items and permissions that the database
 // lacks.
-func (e *Registrar) missing(ctx context.Context) (items []Menu, permissions []Permission, err error) {
+func (e *Registrar) missing(ctx context.Context) (items []menuEntry, permissions []Permission, err error) {
 	rows, err := menuRows(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
 	for _, item := range e.menuItems() {
-		if itemFor(rows, menuPath(item)) == nil {
+		if item.in(rows) == nil {
 			items = append(items, item)
 		}
 	}
@@ -317,12 +383,8 @@ func (e *Registrar) load(ctx context.Context) (items, permissions int, err error
 		if err != nil {
 			return err
 		}
-		order := nextOrder(rows)
-		for i, item := range newItems {
-			item.Order = order + int64(i)
-			if err := model.Create(ctx, &item); err != nil {
-				return err
-			}
+		if _, err := addEntries(rows, newItems, func(item *Menu) error { return model.Create(ctx, item) }); err != nil {
+			return err
 		}
 		for _, permission := range newPermissions {
 			if err := model.Create(ctx, &permission); err != nil {
@@ -364,8 +426,8 @@ func (a *Admin) showExtensions(r *web.Request) *web.Response {
 			Name: e.name, Title: e.title, Description: e.description,
 			Menu: len(all), Permissions: len(e.permissions), Missing: len(items) + len(permissions),
 		}
-		if len(all) > 0 {
-			card.URL = a.menuURL(all[0])
+		if i := slices.IndexFunc(all, func(item menuEntry) bool { return !item.isGroup }); i >= 0 {
+			card.URL = a.menuURL(all[i].Menu)
 		}
 		cards = append(cards, card)
 	}

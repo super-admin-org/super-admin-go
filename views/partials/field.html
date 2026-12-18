@@ -1,15 +1,47 @@
-{{/* One form field with its label, help, and error. Receives an admin.formField: Name, Label, Input, Step, Value, Required, Help, Placeholder, Options (Value, Label), Empty, File (Name, URL), Removable, RemoveName, Cell. */}}
+{{/* One form field with its label, help, and error. Receives an admin.formField: Name, Label, Input, InputType, Step, Min, Max, Value, Required, Help, Placeholder, Prepend, Append, Style, Options (Value, Label), Empty, File (Name, URL), Files (Name, URL, Path), Removable, RemoveName, Items, Entries (Key, Value), End (a formField), HTML, Children, Collapsed, Locked, ID, Active, Stacked, Columns, WhenName, WhenValue, Hidden, Cell, Key, Rows (Key, Cells), Blank, KeyName. */}}
 {{if eq .Input "hidden"}}
 <input type="hidden" name="{{.Name}}" value="{{old .Name .Value}}">
-{{with error .Name}}<p class="text-xs text-red-600" role="alert">{{.}}</p>{{end}}
-{{else}}
-<div class="grid grid-cols-1 md:grid-cols-6 gap-2 items-start">
-    {{if eq .Input "display" "checkboxes" "radio"}}
-        <span id="{{.Name}}-label" class="md:col-span-1 text-sm font-medium text-gray-700 pt-2">{{.Label}}{{if .Required}} <span class="text-red-500">*</span>{{end}}</span>
-    {{else}}
-        <label for="{{.Name}}" class="md:col-span-1 text-sm font-medium text-gray-700 pt-2">{{.Label}}{{if .Required}} <span class="text-red-500">*</span>{{end}}</label>
+{{with error (or .Key .Name)}}<p class="text-xs text-red-600" role="alert">{{.}}</p>{{end}}
+{{else if eq .Input "divider"}}
+<div class="flex items-center gap-3 pt-2" role="separator">
+    {{with .Label}}<span class="text-xs font-semibold uppercase tracking-wide text-gray-500">{{.}}</span>{{end}}
+    <div class="h-px flex-1 bg-gray-200"></div>
+</div>
+{{else if eq .Input "tabs"}}
+<div data-form-tabs>
+    <div role="tablist" class="flex flex-wrap gap-1 border-b border-gray-200">
+        {{range .Children}}<button type="button" role="tab" id="{{.ID}}-tab" aria-controls="{{.ID}}" aria-selected="{{if .Active}}true{{else}}false{{end}}"{{if not .Active}} tabindex="-1"{{end}} class="form-tab">{{.Label}}</button>{{end}}
+    </div>
+    {{range .Children}}
+        <div role="tabpanel" id="{{.ID}}" aria-labelledby="{{.ID}}-tab" class="space-y-4 pt-4"{{if not .Active}} hidden{{end}}>
+            {{range .Children}}{{template "admin::partials.field" .}}{{end}}
+        </div>
     {{end}}
-    <div class="md:col-span-5">
+</div>
+{{else if eq .Input "row"}}
+<div class="grid grid-cols-1 gap-4 {{.Columns}}">
+    {{range .Children}}<div>{{template "admin::partials.field" .}}</div>{{end}}
+</div>
+{{else if eq .Input "when"}}
+<div class="space-y-4" data-when="{{.WhenName}}" data-when-value="{{.WhenValue}}"{{if .Hidden}} hidden{{end}}>
+    {{range .Children}}{{template "admin::partials.field" .}}{{end}}
+</div>
+{{else if eq .Input "fieldset"}}
+<details class="rounded-lg border border-gray-200/70 bg-white/40"{{if or (not .Collapsed) errors}} open{{end}}>
+    <summary class="cursor-pointer select-none px-4 py-2.5 text-sm font-semibold text-gray-700">{{.Label}}</summary>
+    <div class="space-y-4 px-4 pb-4 pt-2">
+        {{range .Children}}{{template "admin::partials.field" .}}{{end}}
+    </div>
+</details>
+{{else}}
+<div class="{{if .Stacked}}flex flex-col gap-1{{else}}grid grid-cols-1 md:grid-cols-6 gap-2 items-start{{end}}">
+    {{if eq .Input "display" "checkboxes" "radio" "listbox" "list" "keyvalue" "files" "images" "html" "rows" "embeds"}}
+        <span id="{{.Name}}-label" class="{{if not .Stacked}}md:col-span-1 pt-2 {{end}}text-sm font-medium text-gray-700">{{.Label}}{{if .Required}} <span class="text-red-500">*</span>{{end}}</span>
+    {{else}}
+        <label for="{{.Name}}" class="{{if not .Stacked}}md:col-span-1 pt-2 {{end}}text-sm font-medium text-gray-700">{{.Label}}{{if .Required}} <span class="text-red-500">*</span>{{end}}</label>
+    {{end}}
+    <div class="min-w-0{{if not .Stacked}} md:col-span-5{{end}}">
+        {{if .Locked}}<fieldset disabled class="contents">{{end}}
         {{if eq .Input "textarea"}}
             <textarea id="{{.Name}}" name="{{.Name}}" rows="5"{{with .Placeholder}} placeholder="{{.}}"{{end}} class="glass-input w-full">{{old .Name .Value}}</textarea>
         {{else if eq .Input "checkbox"}}
@@ -20,30 +52,52 @@
                 <input type="hidden" name="{{.Name}}" value="0">
                 <input type="checkbox" role="switch" id="{{.Name}}" name="{{.Name}}" value="1"{{if checked .Name 1 .Value}} checked{{end}} class="form-check-input">
             </div>
-        {{else if eq .Input "number"}}
-            <input type="number" step="{{.Step}}" id="{{.Name}}" name="{{.Name}}" value="{{old .Name .Value}}"{{with .Placeholder}} placeholder="{{.}}"{{end}} class="glass-input w-full">
-        {{else if eq .Input "datetime"}}
-            <input type="datetime-local" id="{{.Name}}" name="{{.Name}}" value="{{old .Name .Value}}" class="glass-input w-full">
-        {{else if eq .Input "date"}}
-            <input type="date" id="{{.Name}}" name="{{.Name}}" value="{{old .Name .Value}}" class="glass-input w-full">
-        {{else if eq .Input "email"}}
-            <input type="email" id="{{.Name}}" name="{{.Name}}" value="{{old .Name .Value}}"{{with .Placeholder}} placeholder="{{.}}"{{end}} class="glass-input w-full">
+        {{else if eq .Input "date" "datetime" "time" "month"}}
+            <div class="{{if .End}}flex flex-wrap items-center gap-2{{end}}">
+                <input type="{{.InputType}}" id="{{.Name}}" name="{{.Name}}" value="{{old .Name .Value}}" class="glass-input{{if .End}} min-w-0 flex-1{{else}} w-full{{end}}">
+                {{with .End}}
+                    <span class="text-gray-400" aria-hidden="true">–</span>
+                    <input type="{{.InputType}}" id="{{.Name}}" name="{{.Name}}" value="{{old .Name .Value}}" aria-label="{{.Label}}" class="glass-input min-w-0 flex-1">
+                {{end}}
+            </div>
         {{else if eq .Input "password"}}
             <input type="password" id="{{.Name}}" name="{{.Name}}" autocomplete="new-password"{{with .Placeholder}} placeholder="{{.}}"{{end}} class="glass-input w-full">
+        {{else if eq .Input "color"}}
+            {{$color := old .Name .Value}}
+            <div class="flex max-w-xs items-center gap-2" data-color>
+                <input type="color" value="{{if $color}}{{$color}}{{else}}#000000{{end}}" aria-label="Pick {{.Label}}" class="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-gray-300 bg-white p-1" data-color-picker>
+                <input type="text" id="{{.Name}}" name="{{.Name}}" value="{{$color}}" placeholder="{{with .Placeholder}}{{.}}{{else}}#3b82f6{{end}}" class="glass-input w-full" data-color-text>
+            </div>
+        {{else if eq .Input "slider"}}
+            <div class="flex items-center gap-3" data-slider>
+                <input type="range" id="{{.Name}}" name="{{.Name}}" min="{{.Min}}" max="{{.Max}}" step="{{.Step}}" value="{{old .Name .Value}}" class="w-full accent-primary-600">
+                <output for="{{.Name}}" class="w-16 shrink-0 text-right text-sm tabular-nums text-gray-700" data-slider-value>{{old .Name .Value}}</output>
+            </div>
         {{else if eq .Input "select"}}
             <select id="{{.Name}}" name="{{.Name}}" class="glass-select w-full">
                 {{if .Empty}}<option value="">—</option>{{end}}
                 {{range .Options}}<option value="{{.Value}}"{{if selected $.Name .Value $.Value}} selected{{end}}>{{.Label}}</option>{{end}}
             </select>
         {{else if eq .Input "radio"}}
-            <div role="radiogroup" aria-labelledby="{{.Name}}-label" class="flex flex-wrap gap-x-5 gap-y-2 pt-2">
-                {{if and .Empty (not .Required)}}
-                    <label class="flex items-center gap-2 text-sm text-gray-700"><input type="radio" name="{{.Name}}" value=""{{if not (old .Name .Value)}} checked{{end}}> None</label>
-                {{end}}
-                {{range .Options}}
-                    <label class="flex items-center gap-2 text-sm text-gray-700"><input type="radio" name="{{$.Name}}" value="{{.Value}}"{{if checked $.Name .Value $.Value}} checked{{end}}> {{.Label}}</label>
-                {{end}}
-            </div>
+            {{if .Style}}
+                <div role="radiogroup" aria-labelledby="{{.Name}}-label" class="{{if eq .Style "cards"}}grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3{{else}}choice-buttons{{end}}">
+                    {{if and .Empty (not .Required)}}
+                        <label class="choice-{{$.Style}}"><input type="radio" name="{{.Name}}" value=""{{if not (old .Name .Value)}} checked{{end}} class="peer sr-only"><span>None</span></label>
+                    {{end}}
+                    {{range .Options}}
+                        <label class="choice-{{$.Style}}"><input type="radio" name="{{$.Name}}" value="{{.Value}}"{{if checked $.Name .Value $.Value}} checked{{end}} class="peer sr-only"><span>{{.Label}}</span></label>
+                    {{end}}
+                </div>
+            {{else}}
+                <div role="radiogroup" aria-labelledby="{{.Name}}-label" class="flex flex-wrap gap-x-5 gap-y-2 pt-2">
+                    {{if and .Empty (not .Required)}}
+                        <label class="flex items-center gap-2 text-sm text-gray-700"><input type="radio" name="{{.Name}}" value=""{{if not (old .Name .Value)}} checked{{end}}> None</label>
+                    {{end}}
+                    {{range .Options}}
+                        <label class="flex items-center gap-2 text-sm text-gray-700"><input type="radio" name="{{$.Name}}" value="{{.Value}}"{{if checked $.Name .Value $.Value}} checked{{end}}> {{.Label}}</label>
+                    {{end}}
+                </div>
+            {{end}}
         {{else if eq .Input "icon"}}
             <div class="relative flex max-w-xs" data-icon-picker>
                 <span class="inline-flex w-11 shrink-0 items-center justify-center rounded-l-lg border border-r-0 border-gray-300 bg-gray-50 text-gray-600"><i class="{{old .Name .Value}}" data-icon-preview></i></span>
@@ -59,15 +113,91 @@
         {{else if eq .Input "checkboxes"}}
             {{/* A browser sends nothing when every box is unchecked, so after an error the submitted input alone decides. */}}
             {{$current := .Value}}{{if errors}}{{$current = ""}}{{end}}
-            <div id="{{.Name}}" role="group" aria-labelledby="{{.Name}}-label" class="flex flex-wrap gap-x-5 gap-y-2 pt-2 max-h-60 overflow-y-auto">
-                {{range .Options}}
-                    <label class="flex items-center gap-2 text-sm text-gray-700">
-                        <input type="checkbox" name="{{$.Name}}[]" value="{{.Value}}"{{if checked $.Name .Value $current}} checked{{end}} class="rounded">
-                        {{.Label}}
-                    </label>
-                {{else}}
-                    <span class="text-sm text-gray-400">There are none yet.</span>
+            {{if .Style}}
+                <div id="{{.Name}}" role="group" aria-labelledby="{{.Name}}-label" class="{{if eq .Style "cards"}}grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3{{else}}choice-buttons{{end}}">
+                    {{range .Options}}
+                        <label class="choice-{{$.Style}}"><input type="checkbox" name="{{$.Name}}[]" value="{{.Value}}"{{if checked $.Name .Value $current}} checked{{end}} class="peer sr-only"><span>{{.Label}}</span></label>
+                    {{else}}
+                        <span class="text-sm text-gray-400">There are none yet.</span>
+                    {{end}}
+                </div>
+            {{else}}
+                <div id="{{.Name}}" role="group" aria-labelledby="{{.Name}}-label" class="flex flex-wrap gap-x-5 gap-y-2 pt-2 max-h-60 overflow-y-auto">
+                    {{range .Options}}
+                        <label class="flex items-center gap-2 text-sm text-gray-700">
+                            <input type="checkbox" name="{{$.Name}}[]" value="{{.Value}}"{{if checked $.Name .Value $current}} checked{{end}} class="rounded">
+                            {{.Label}}
+                        </label>
+                    {{else}}
+                        <span class="text-sm text-gray-400">There are none yet.</span>
+                    {{end}}
+                </div>
+            {{end}}
+        {{else if eq .Input "listbox"}}
+            {{$current := .Value}}{{if errors}}{{$current = ""}}{{end}}
+            <div class="rounded-lg border border-gray-300 bg-white/60" data-listbox>
+                <div class="flex items-center gap-2 border-b border-gray-200 p-2">
+                    <input type="search" placeholder="Filter" aria-label="Filter {{.Label}}" class="glass-input w-full text-sm" data-listbox-filter>
+                    <button type="button" class="glass-btn glass-btn-secondary glass-btn-sm" data-listbox-all>All</button>
+                    <button type="button" class="glass-btn glass-btn-secondary glass-btn-sm" data-listbox-none>None</button>
+                </div>
+                <div id="{{.Name}}" role="group" aria-labelledby="{{.Name}}-label" class="max-h-60 space-y-0.5 overflow-y-auto p-2">
+                    {{range .Options}}
+                        <label class="flex items-center gap-2 rounded px-2 py-1 text-sm text-gray-700 hover:bg-gray-50" data-listbox-item>
+                            <input type="checkbox" name="{{$.Name}}[]" value="{{.Value}}"{{if checked $.Name .Value $current}} checked{{end}} class="rounded">
+                            {{.Label}}
+                        </label>
+                    {{else}}
+                        <span class="text-sm text-gray-400">There are none yet.</span>
+                    {{end}}
+                </div>
+                <p class="border-t border-gray-200 px-3 py-1.5 text-xs text-gray-500" aria-live="polite"><span data-listbox-count>0</span> chosen</p>
+            </div>
+        {{else if eq .Input "tags"}}
+            <div class="glass-input flex w-full flex-wrap items-center gap-1.5" data-tags data-name="{{.Name}}[]">
+                {{range .Items}}
+                    <span class="tag-chip" data-tag><input type="hidden" name="{{$.Name}}[]" value="{{.}}">{{.}}<button type="button" aria-label="Remove {{.}}" data-tag-remove>&times;</button></span>
                 {{end}}
+                <input type="text" id="{{.Name}}"{{if .Options}} list="{{.Name}}-options"{{end}} placeholder="{{with .Placeholder}}{{.}}{{else}}Type, then press Enter{{end}}" autocomplete="off" class="min-w-[10rem] flex-1 border-0 bg-transparent p-0 text-sm focus:ring-0" data-tag-input>
+            </div>
+            {{with .Options}}<datalist id="{{$.Name}}-options">{{range .}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</datalist>{{end}}
+        {{else if eq .Input "list"}}
+            <div class="space-y-2" data-list>
+                <div class="space-y-2" data-list-rows>
+                    {{range .Items}}
+                        <div class="flex gap-2" data-list-row>
+                            <input type="text" name="{{$.Name}}[]" value="{{.}}" aria-label="{{$.Label}}" class="glass-input w-full">
+                            <button type="button" class="glass-btn glass-btn-secondary glass-btn-sm" aria-label="Remove" data-list-remove><i class="icon-trash"></i></button>
+                        </div>
+                    {{end}}
+                </div>
+                <template data-list-template>
+                    <div class="flex gap-2" data-list-row>
+                        <input type="text" name="{{.Name}}[]" value="" aria-label="{{.Label}}" class="glass-input w-full">
+                        <button type="button" class="glass-btn glass-btn-secondary glass-btn-sm" aria-label="Remove" data-list-remove><i class="icon-trash"></i></button>
+                    </div>
+                </template>
+                <button type="button" class="glass-btn glass-btn-secondary glass-btn-sm" data-list-add><i class="icon-plus"></i> Add</button>
+            </div>
+        {{else if eq .Input "keyvalue"}}
+            <div class="space-y-2" data-list>
+                <div class="space-y-2" data-list-rows>
+                    {{range .Entries}}
+                        <div class="flex gap-2" data-list-row>
+                            <input type="text" name="{{$.Name}}[keys][]" value="{{.Key}}" placeholder="Key" aria-label="{{$.Label}} key" class="glass-input w-2/5">
+                            <input type="text" name="{{$.Name}}[values][]" value="{{.Value}}" placeholder="Value" aria-label="{{$.Label}} value" class="glass-input w-full">
+                            <button type="button" class="glass-btn glass-btn-secondary glass-btn-sm" aria-label="Remove" data-list-remove><i class="icon-trash"></i></button>
+                        </div>
+                    {{end}}
+                </div>
+                <template data-list-template>
+                    <div class="flex gap-2" data-list-row>
+                        <input type="text" name="{{.Name}}[keys][]" value="" placeholder="Key" aria-label="{{.Label}} key" class="glass-input w-2/5">
+                        <input type="text" name="{{.Name}}[values][]" value="" placeholder="Value" aria-label="{{.Label}} value" class="glass-input w-full">
+                        <button type="button" class="glass-btn glass-btn-secondary glass-btn-sm" aria-label="Remove" data-list-remove><i class="icon-trash"></i></button>
+                    </div>
+                </template>
+                <button type="button" class="glass-btn glass-btn-secondary glass-btn-sm" data-list-add><i class="icon-plus"></i> Add</button>
             </div>
         {{else if eq .Input "file" "image"}}
             {{with .File}}
@@ -85,13 +215,79 @@
                 </div>
             {{end}}
             <input type="file" id="{{.Name}}" name="{{.Name}}"{{if eq .Input "image"}} accept="image/jpeg,image/png,image/gif,image/bmp,image/webp"{{end}} class="block w-full text-sm text-gray-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-primary-50 file:text-primary-700 file:text-sm file:font-medium hover:file:bg-primary-100">
+        {{else if eq .Input "files" "images"}}
+            {{with .Files}}
+                <div class="mb-2 flex flex-wrap gap-3">
+                    {{range .}}
+                        <div class="flex flex-col items-start gap-1 rounded-lg border border-gray-200 bg-white/60 p-2">
+                            {{if and .URL (eq $.Input "images")}}
+                                <a href="{{.URL}}" target="_blank" rel="noopener"><img src="{{.URL}}" alt="{{.Name}}" class="h-20 w-auto rounded-md"></a>
+                            {{else if .URL}}
+                                <a href="{{.URL}}" target="_blank" rel="noopener" class="text-sm text-primary-600 hover:underline break-all"><i class="icon-file"></i> {{.Name}}</a>
+                            {{else}}
+                                <span class="text-sm text-gray-600 break-all"><i class="icon-file"></i> {{.Name}}</span>
+                            {{end}}
+                            <label class="flex items-center gap-1.5 text-xs text-gray-700"><input type="checkbox" name="{{$.RemoveName}}[]" value="{{.Path}}" class="rounded"> Remove</label>
+                        </div>
+                    {{end}}
+                </div>
+            {{end}}
+            <input type="file" id="{{.Name}}" name="{{.Name}}[]" multiple aria-labelledby="{{.Name}}-label"{{if eq .Input "images"}} accept="image/jpeg,image/png,image/gif,image/bmp,image/webp"{{end}} class="block w-full text-sm text-gray-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-primary-50 file:text-primary-700 file:text-sm file:font-medium hover:file:bg-primary-100">
+        {{else if eq .Input "rows"}}
+            <div class="space-y-2" data-list>
+                <div class="relative overflow-x-auto rounded-lg border border-gray-200/70 bg-white/40">
+                    <table class="w-full text-sm" aria-labelledby="{{.Name}}-label">
+                        <thead class="bg-gray-50/60 text-left text-xs font-medium text-gray-600">
+                            <tr>
+                                {{range .Blank}}<th scope="col" class="px-2 py-2"{{if eq .Input "hidden"}} hidden{{end}}>{{.Label}}{{if .Required}} <span class="text-red-500">*</span>{{end}}</th>{{end}}
+                                <th scope="col" class="w-12 px-2 py-2"><span class="sr-only">Remove</span></th>
+                            </tr>
+                        </thead>
+                        <tbody data-list-rows>
+                            {{range .Rows}}
+                                {{$row := .}}
+                                <tr class="border-t border-gray-200/70 align-top" data-list-row>
+                                    {{range .Cells}}<td class="px-2 py-2"{{if eq .Input "hidden"}} hidden{{end}}>{{template "admin::partials.row-input" .}}</td>{{end}}
+                                    <td class="px-2 py-2 text-right">
+                                        {{with $.KeyName}}<input type="hidden" name="{{.}}" value="{{$row.Key}}">{{end}}
+                                        <button type="button" class="glass-btn glass-btn-secondary glass-btn-sm" aria-label="Remove the row" data-list-remove><i class="icon-trash"></i></button>
+                                    </td>
+                                </tr>
+                            {{end}}
+                        </tbody>
+                    </table>
+                </div>
+                <template data-list-template>
+                    <tr class="border-t border-gray-200/70 align-top" data-list-row>
+                        {{range .Blank}}<td class="px-2 py-2"{{if eq .Input "hidden"}} hidden{{end}}>{{template "admin::partials.row-input" .}}</td>{{end}}
+                        <td class="px-2 py-2 text-right">
+                            {{with .KeyName}}<input type="hidden" name="{{.}}" value="">{{end}}
+                            <button type="button" class="glass-btn glass-btn-secondary glass-btn-sm" aria-label="Remove the row" data-list-remove><i class="icon-trash"></i></button>
+                        </td>
+                    </tr>
+                </template>
+                <button type="button" class="glass-btn glass-btn-secondary glass-btn-sm" data-list-add><i class="icon-plus"></i> Add a row</button>
+            </div>
+        {{else if eq .Input "embeds"}}
+            <div role="group" aria-labelledby="{{.Name}}-label" class="grid grid-cols-1 gap-4 rounded-lg border border-gray-200/70 bg-white/40 p-4 md:grid-cols-2">
+                {{range .Children}}<div{{if eq .Input "hidden"}} hidden{{end}}>{{template "admin::partials.field" .}}</div>{{end}}
+            </div>
         {{else if eq .Input "display"}}
             <div class="text-sm text-gray-700 pt-2">{{template "admin::partials.cell" .Cell}}</div>
+        {{else if eq .Input "html"}}
+            <div class="text-sm text-gray-700 pt-2">{{.HTML}}</div>
         {{else}}
-            <input type="text" id="{{.Name}}" name="{{.Name}}" value="{{old .Name .Value}}"{{with .Placeholder}} placeholder="{{.}}"{{end}} class="glass-input w-full">
+            {{/* text, email, url, ip, phone, number, and year */}}
+            <div class="{{if or .Prepend .Append}}input-group{{end}}">
+                {{with .Prepend}}<span class="input-addon">{{.}}</span>{{end}}
+                <input type="{{.InputType}}"{{with .Step}} step="{{.}}"{{end}}{{with .Min}} min="{{.}}"{{end}}{{with .Max}} max="{{.}}"{{end}} id="{{.Name}}" name="{{.Name}}" value="{{old .Name .Value}}"{{with .Placeholder}} placeholder="{{.}}"{{end}}{{if eq .Input "phone"}} autocomplete="tel"{{end}} class="glass-input w-full">
+                {{with .Append}}<span class="input-addon">{{.}}</span>{{end}}
+            </div>
         {{end}}
+        {{if .Locked}}</fieldset>{{end}}
         {{with .Help}}<p class="text-xs text-gray-500 mt-1">{{.}}</p>{{end}}
-        {{with error .Name}}<p class="text-xs text-red-600 mt-1" role="alert">{{.}}</p>{{end}}
+        {{with error (or .Key .Name)}}<p class="text-xs text-red-600 mt-1" role="alert">{{.}}</p>{{end}}
+        {{with .End}}{{with error .Name}}<p class="text-xs text-red-600 mt-1" role="alert">{{.}}</p>{{end}}{{end}}
     </div>
 </div>
 {{end}}

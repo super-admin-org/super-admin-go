@@ -1,4 +1,4 @@
-/** The menu page: a tree whose items are moved by dragging. */
+/** The menu page and the tree of a resource: items that are moved by dragging. */
 import Sortable from '../../sortablejs/Sortable.min.js';
 
 document.querySelectorAll('[data-menu-tree]').forEach((card) => {
@@ -24,7 +24,8 @@ document.querySelectorAll('[data-menu-tree]').forEach((card) => {
 
     const places = (list) =>
       Array.from(list.querySelectorAll(':scope > .dd-item'), (item) => ({
-        id: Number(item.dataset.id),
+        // A resource's tree sends IDs as text, which keeps large numbers whole.
+        id: card.dataset.treeTextIds !== undefined ? item.dataset.id : Number(item.dataset.id),
         children: places(item.querySelector(':scope > .dd-list')),
       }));
     save.addEventListener('submit', () => {

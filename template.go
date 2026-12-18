@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,6 +21,11 @@ import (
 
 // baseTemplate is the package's own template. The others fall back to it.
 const baseTemplate = "tailwind-light"
+
+// builtInTemplates are the package's other templates, a folder each.
+//
+//go:embed templates
+var builtInTemplates embed.FS
 
 // panelTemplate is a look of the panel: views, stylesheets, and scripts.
 type panelTemplate struct {
@@ -69,9 +75,10 @@ var (
 	templateColor = regexp.MustCompile(`^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$`)
 )
 
-// allTemplates returns the base template and those of the application.
+// allTemplates returns the base template, the package's others, and those of
+// the application.
 func (a *Admin) allTemplates() []*panelTemplate {
-	return append([]*panelTemplate{a.base}, a.templates...)
+	return slices.Concat([]*panelTemplate{a.base}, a.builtIn, a.templates)
 }
 
 func (a *Admin) findTemplate(name string) *panelTemplate {
@@ -94,15 +101,30 @@ func (a *Admin) registerTemplates(app *laravel.Registrar, views, assets fs.FS) e
 	app.Views("admin", views)
 	app.Assets("admin", assets)
 
-	for i, t := range a.templates {
-		if t.Name == baseTemplate || slices.ContainsFunc(a.templates[:i], func(other *panelTemplate) bool { return other.Name == t.Name }) {
+	// An application may register its packages more than once, as tests do.
+	a.builtIn = nil
+	folders, err := fs.ReadDir(builtInTemplates, "templates")
+	if err != nil {
+		return err
+	}
+	for _, folder := range folders {
+		files, err := fs.Sub(builtInTemplates, "templates/"+folder.Name())
+		if err != nil {
+			return err
+		}
+		a.builtIn = append(a.builtIn, &panelTemplate{Name: folder.Name(), files: files})
+	}
+
+	others := slices.Concat(a.builtIn, a.templates)
+	for i, t := range others {
+		if t.Name == baseTemplate || slices.ContainsFunc(others[:i], func(other *panelTemplate) bool { return other.Name == t.Name }) {
 			return fmt.Errorf("two templates are named %q", t.Name)
 		}
 		if err := t.read(); err != nil {
 			return fmt.Errorf("template %q: %w", t.Name, err)
 		}
 	}
-	for _, t := range a.templates {
+	for _, t := range others {
 		if err := a.registerTemplate(app, t); err != nil {
 			return fmt.Errorf("template %q: %w", t.Name, err)
 		}
@@ -257,7 +279,7 @@ func (t *panelTemplate) assetURLs(ctx context.Context, files func(t *panelTempla
 // template is the look of the request: the one an admin chose, or else
 // ADMIN_TEMPLATE.
 func (a *Admin) template(ctx context.Context) *panelTemplate {
-	if len(a.templates) > 0 {
+	if len(a.allTemplates()) > 1 {
 		// The panel still shows without the choice.
 		name, _ := setting(ctx, templateSetting)
 		if t := a.findTemplate(name); t != nil {

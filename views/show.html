@@ -1,4 +1,4 @@
-{{/* A row's detail page. Receives an admin.showPage: Title, Heading, Slug, ID, Fields (Label, Cell, Divider), Tools (Label, Icon, URL), Panels, NoList, NoEdit, NoDelete. */}}
+{{/* A row's detail page. Receives an admin.showPage: Title, Heading, Slug, ID, Fields (Label, Cell, Divider), Tools (Label, Icon, URL), Panels, Actions (see partials.action-forms), NoList, NoEdit, NoDelete. */}}
 {{template "admin::layout" .}}
 
 {{define "title"}}{{or .Heading .Title}} | {{adminTitle}}{{end}}
@@ -11,6 +11,9 @@
             <h3 class="text-sm font-semibold text-gray-700">{{if .Heading}}{{.Heading}}{{else}}Details · {{.Title}}{{end}}</h3>
             <div class="flex flex-wrap items-center gap-2">
                 {{template "admin::partials.show-tools" .Tools}}
+                {{range .Actions}}{{if adminCan "POST" (route .Route "action" .Key)}}
+                <button type="{{if .Fields}}button{{else}}submit{{end}}" form="action-{{.Key}}" name="ids[]" value="{{$.ID}}"{{if .Fields}} data-grid-action-open{{end}} class="glass-btn glass-btn-{{if .Danger}}danger{{else}}secondary{{end}} text-sm"><i class="{{or .Icon "icon-bolt"}}"></i> {{.Title}}</button>
+                {{end}}{{end}}
                 {{if not .NoList}}<a href="{{route (print "admin." .Slug ".index")}}" class="glass-btn glass-btn-secondary text-sm"><i class="icon-list"></i> List</a>{{end}}
                 {{if not .NoEdit}}
                 {{$edit := route (print "admin." .Slug ".edit") "id" .ID}}
@@ -31,4 +34,5 @@
 
     {{range .Panels}}{{.}}{{end}}
 </div>
+{{template "admin::partials.action-forms" .Actions}}
 {{end}}

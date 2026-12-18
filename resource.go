@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
@@ -57,6 +58,12 @@ type ResourceOf[T any] struct {
 	grid   *Grid[T]
 	form   *Form[T]
 	detail *Show[T]
+
+	saving, saved     []func(ctx context.Context, item *T, creating bool) error
+	deleting, deleted []func(ctx context.Context, item *T) error
+
+	// tree shows the rows as a tree on the list page, and is nil without one.
+	tree *Tree[T]
 }
 
 // NewResource returns the pages for model T under /admin/<slug>. Without
@@ -115,11 +122,9 @@ func (res *ResourceOf[T]) Title() string { return res.title }
 func (res *ResourceOf[T]) routeName() string { return cmp.Or(res.name, res.slug) }
 
 func (res *ResourceOf[T]) secretInputs() []string {
-	var names []string
-	for _, ff := range res.form.fields {
-		if ff.field != nil && (ff.input == "password" || ff.field.Secret) {
-			names = append(names, ff.field.Column)
-		}
+	names := res.form.secretNames()
+	for _, a := range res.grid.actions {
+		names = append(names, a.secretNames()...)
 	}
 
 	return names
@@ -159,6 +164,23 @@ func (res *ResourceOf[T]) check(cfg Config) error {
 	if err := res.buildForm(all, cfg.UploadDisk); err != nil {
 		return fmt.Errorf("resource %q form: %w", res.slug, err)
 	}
+	if res.tree != nil {
+		if err := res.tree.check(all, res.grid.id); err != nil {
+			return fmt.Errorf("resource %q: %w", res.slug, err)
+		}
+	}
+	if res.grid != nil && res.grid.sortable != nil && (res.readOnly || res.tree != nil) {
+		return fmt.Errorf("resource %q grid: Sortable needs edit pages and a list without a Tree", res.slug)
+	}
+	if err := res.linkTree(); err != nil {
+		return fmt.Errorf("resource %q form: %w", res.slug, err)
+	}
+	if err := res.linkEdits(); err != nil {
+		return fmt.Errorf("resource %q grid: %w", res.slug, err)
+	}
+	if err := res.checkActions(cfg.UploadDisk); err != nil {
+		return fmt.Errorf("resource %q grid: %w", res.slug, err)
+	}
 	res.detail = newShow[T](all, cfg)
 	if res.describe != nil {
 		res.describe(res.detail)
@@ -185,6 +207,7 @@ func (res *ResourceOf[T]) disks() []string {
 
 func (res *ResourceOf[T]) buildForm(all []field, disk string) error {
 	res.form = newForm[T](all, disk)
+	res.form.saving, res.form.saved = res.saving, res.saved
 	if res.build != nil {
 		if len(res.fields) > 0 {
 			return errors.New("use either Fields or Form, not both")
@@ -226,7 +249,7 @@ func (res *ResourceOf[T]) buildGrid(all []field, disk string) error {
 	}
 	for _, f := range columns {
 		c := res.grid.Column(f.Name)
-		if f.Kind != listKind {
+		if !f.many() {
 			c.Sortable()
 		}
 		if f.Kind == textKind {
@@ -263,9 +286,20 @@ func pick(all []field, names []string, skip func(f field) bool) ([]field, error)
 	return picked, nil
 }
 
+// hasActions is whether the list has actions, which need a permission of
+// their own.
+func (res *ResourceOf[T]) hasActions() bool { return res.grid != nil && len(res.grid.actions) > 0 }
+
 func (res *ResourceOf[T]) routes(route *routing.Router) {
 	// A path of its own, so a permission for the list doesn't include it.
 	route.Delete("/"+res.slug+"/selected", res.destroySelected).Name(res.slug + ".destroy-selected")
+	route.Post("/"+res.slug+"/actions/{action}", res.act).Name(res.slug + ".action")
+	switch {
+	case res.tree != nil:
+		route.Put("/"+res.slug, res.saveTree).Name(res.slug + ".order")
+	case res.grid != nil && res.grid.sortable != nil:
+		route.Put("/"+res.slug, res.saveRowOrder).Name(res.slug + ".order")
+	}
 	pages := routing.Resource{
 		Index:     res.index,
 		Show:      res.show,
@@ -307,6 +341,9 @@ func (res *ResourceOf[T]) page(r *web.Request, item *T) *web.Response {
 	page := formPage{Title: res.title, Slug: res.routeName()}
 	if item != nil {
 		page.ID, page.Viewable = idOf(*item), true
+		if res.grid.batchEdit {
+			page.Queue = res.queue(r, r.URL.Query()["ids[]"])
+		}
 	}
 	var err error
 	if page.Fields, err = res.form.show(r, item); err != nil {
@@ -317,7 +354,16 @@ func (res *ResourceOf[T]) page(r *web.Request, item *T) *web.Response {
 }
 
 func (res *ResourceOf[T]) store(r *web.Request) *web.Response {
-	in, err := res.form.read(r, nil)
+	// The quick create row sends its own fields only, and the others keep
+	// their defaults.
+	var only []*FormField[T]
+	var quick struct {
+		Quick string `json:"_quick"`
+	}
+	if res.grid != nil && len(res.grid.quick) > 0 && r.BindInto(&quick) == nil && quick.Quick == "1" {
+		only = res.grid.quick
+	}
+	in, err := res.form.read(r, nil, only...)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -330,6 +376,13 @@ func (res *ResourceOf[T]) update(r *web.Request) *web.Response {
 	item, err := res.find(r)
 	if err != nil {
 		return web.Fail(err)
+	}
+	// A cell of the list sends one value, and _inline names it.
+	var cell struct {
+		Inline string `json:"_inline"`
+	}
+	if err := r.BindInto(&cell); err == nil && cell.Inline != "" {
+		return res.inline(r, &item)
 	}
 	in, err := res.form.read(r, &item)
 	if err != nil {
@@ -344,7 +397,29 @@ func (res *ResourceOf[T]) save(r *web.Request, item *T, in *submission, creating
 		return saveFailed(r, err)
 	}
 
-	return web.RedirectRoute("admin."+res.routeName()+".index").With("status", res.title+" saved.")
+	name := "admin." + res.routeName()
+	var next *web.Response
+	if queue := res.queue(r, in.queue); !creating && in.after == "" && len(queue) > 0 && res.grid.batchEdit {
+		list, _ := path.Split(r.URL.Path)
+		link := list + url.PathEscape(queue[0]) + "/edit"
+		if len(queue) > 1 {
+			link += "?" + url.Values{"ids[]": queue[1:]}.Encode()
+		}
+
+		return web.Redirect(link).With("status", res.title+" saved.")
+	}
+	switch in.after {
+	case "view":
+		next = web.RedirectRoute(name+".show", "id", idOf(*item))
+	case "edit":
+		next = web.RedirectRoute(name+".edit", "id", idOf(*item))
+	case "create":
+		next = web.RedirectRoute(name + ".create")
+	default:
+		next = web.RedirectRoute(name + ".index")
+	}
+
+	return next.With("status", res.title+" saved.")
 }
 
 func (res *ResourceOf[T]) destroy(r *web.Request) *web.Response {
@@ -352,10 +427,11 @@ func (res *ResourceOf[T]) destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Delete(r, &item); err != nil {
+	items, err := res.remove(r, []T{item})
+	if err != nil {
 		return deleteFailed(err)
 	}
-	res.removeFiles(r, item)
+	res.removeFiles(r, items...)
 
 	return res.back(r).With("status", res.title+" deleted.")
 }
@@ -364,7 +440,7 @@ func (res *ResourceOf[T]) destroy(r *web.Request) *web.Response {
 func (res *ResourceOf[T]) removeFiles(ctx context.Context, items ...T) {
 	for _, item := range items {
 		for _, file := range res.form.storedFiles(&item) {
-			removeUnused[T](ctx, file.change.disk, file.field.Column, file.change.old)
+			removeFile[T](ctx, file.change.disk, file.field, file.change.old)
 		}
 	}
 }
@@ -373,11 +449,30 @@ func (res *ResourceOf[T]) removeFiles(ctx context.Context, items ...T) {
 // page.
 func (res *ResourceOf[T]) back(r *web.Request) *web.Response {
 	list, _ := path.Split(r.URL.Path)
-	list = strings.TrimSuffix(list, "/")
+
+	return res.backTo(r, strings.TrimSuffix(list, "/"))
+}
+
+// backTo returns to the list at the path list, with the search and filters
+// that the admin came from.
+func (res *ResourceOf[T]) backTo(r *web.Request, list string) *web.Response {
 	from, err := url.Parse(r.Header.Get("Referer"))
 	if err != nil || from.Path != list || from.RawQuery == "" {
 		return web.RedirectRoute("admin." + res.routeName() + ".index")
 	}
 
 	return web.Redirect(list + "?" + from.RawQuery)
+}
+
+// queue returns the IDs of a batch edit that are IDs of the model, at most a
+// hundred.
+func (res *ResourceOf[T]) queue(ctx context.Context, ids []string) []string {
+	if len(ids) > 100 {
+		ids = ids[:100]
+	}
+	if _, err := res.parseIDs(db.From(ctx).Dialect(), ids); err != nil {
+		return nil
+	}
+
+	return ids
 }

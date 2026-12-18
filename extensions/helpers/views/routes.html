@@ -1,0 +1,51 @@
+{{/*
+    The routes. Receives a helpers.routesPage: Routes (Domain, Methods, URI, Name, Handler, Middleware, Parts, Color),
+    Total, Problem, the filters URI, Name, Handler and Method, Sort, and SortURL.
+*/}}
+<div class="glass-card">
+    <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b border-gray-200/30">
+        <h3 class="text-sm font-semibold text-gray-700">Routes <span class="text-gray-400 font-normal">({{len .Routes}}{{if ne (len .Routes) .Total}} of {{.Total}}{{end}})</span></h3>
+        <form method="GET" class="flex flex-wrap items-center gap-2">
+            {{with .Sort}}<input type="hidden" name="sort" value="{{.}}">{{end}}
+            <label class="sr-only" for="route-method">Method</label>
+            <select id="route-method" name="method" class="glass-select text-sm" style="width: 7.5rem">
+                <option value="">Any method</option>
+                {{range $m := list "GET" "POST" "PUT" "PATCH" "DELETE"}}<option{{if eq $m $.Method}} selected{{end}}>{{$m}}</option>{{end}}
+            </select>
+            <label class="sr-only" for="route-uri">URI</label>
+            <input type="search" id="route-uri" name="uri" value="{{.URI}}" placeholder="URI" class="glass-input text-sm" style="width: 10rem">
+            <label class="sr-only" for="route-name">Name</label>
+            <input type="search" id="route-name" name="name" value="{{.Name}}" placeholder="Name" class="glass-input text-sm" style="width: 10rem">
+            <label class="sr-only" for="route-handler">Handler</label>
+            <input type="search" id="route-handler" name="handler" value="{{.Handler}}" placeholder="Handler" class="glass-input text-sm" style="width: 10rem">
+            <button type="submit" class="glass-btn glass-btn-secondary text-sm"><i class="icon-search"></i><span class="sr-only">Filter</span></button>
+        </form>
+    </div>
+    {{with .Problem}}<div class="p-5"><div class="glass-alert-warning" role="status">The routes couldn't be listed: {{.}}</div></div>{{end}}
+    <div class="relative overflow-x-auto">
+        <table class="glass-table text-sm">
+            <thead>
+                <tr>
+                    <th>Method</th>
+                    <th><a href="{{.SortURL}}" class="inline-flex items-center gap-1 hover:text-gray-900">URI <i class="{{if eq .Sort "uri"}}icon-sort-up{{else if eq .Sort "-uri"}}icon-sort-down{{else}}icon-sort text-gray-300{{end}}"></i></a></th>
+                    <th>Name</th>
+                    <th>Handler</th>
+                    <th>Middleware</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range $route := .Routes}}
+                <tr>
+                    <td class="whitespace-nowrap">{{range .Methods}}<span class="badge {{$route.Color .}} mr-1">{{.}}</span>{{else}}<span class="badge bg-secondary">ANY</span>{{end}}</td>
+                    <td class="font-mono break-all">{{with .Domain}}<span class="text-gray-400">{{.}}</span>{{end}}{{range .Parts}}{{if .Param}}<code>{{.Text}}</code>{{else}}{{.Text}}{{end}}{{end}}</td>
+                    <td class="font-mono text-xs break-all">{{.Name}}</td>
+                    <td class="font-mono text-xs break-all">{{.Handler}}</td>
+                    <td>{{range .Middleware}}<span class="badge bg-warning mr-1 mb-1">{{.}}</span>{{end}}</td>
+                </tr>
+                {{else}}
+                <tr><td colspan="5" class="text-center text-gray-400 py-8">No routes match.</td></tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -1,0 +1,47 @@
+{{/*
+    The Commands page. Receives a helpers.commandsPage: Groups (Name, Commands: Name, Description), Problem (why
+    the commands weren't listed), Command, Ran, Output, Cut, ExitCode, Error, and Took.
+*/}}
+<div class="glass-card mb-4">
+    <form method="POST" action="{{route "admin.helpers.commands.run"}}" class="p-5 space-y-3">
+        {{csrfField}}
+        <label for="command" class="block text-sm font-medium text-gray-700">Command</label>
+        <div class="flex gap-2">
+            <span class="glass-input w-auto font-mono text-sm text-gray-500 select-none" aria-hidden="true">laravel</span>
+            <input type="text" id="command" name="command" value="{{or .Command (old "command")}}" spellcheck="false" autocomplete="off" placeholder="migrate:status" class="glass-input min-w-0 flex-1 font-mono text-sm">
+            <button type="submit" class="glass-btn glass-btn-primary text-sm"><i class="icon-play"></i> Run</button>
+        </div>
+        {{with error "command"}}<p class="text-sm text-red-600" role="alert">{{.}}</p>{{end}}
+        <p class="text-xs text-gray-500">The command runs in a process of its own, without questions, in the application's folder.</p>
+    </form>
+
+    {{if .Ran}}
+    <div class="border-t border-gray-200/30 p-5" data-command-output>
+        <div class="flex flex-wrap items-center gap-2 mb-2 text-xs text-gray-500">
+            {{if .Error}}<span class="badge bg-danger">Stopped</span>{{else if eq .ExitCode 0}}<span class="badge bg-success">Exit code 0</span>{{else}}<span class="badge bg-danger">Exit code {{.ExitCode}}</span>{{end}}
+            <span>{{.Took}}</span>
+            {{if .Cut}}<span>The output is long, and this is its end.</span>{{end}}
+        </div>
+        {{with .Error}}<div class="glass-alert-danger mb-2" role="alert">{{.}}</div>{{end}}
+        <pre class="max-h-[32rem] overflow-auto rounded-lg bg-gray-900 p-4 font-mono text-xs leading-relaxed text-gray-100 whitespace-pre-wrap break-all">{{or .Output "The command printed nothing."}}</pre>
+    </div>
+    {{end}}
+</div>
+
+<div class="glass-card">
+    <div class="px-5 py-3 border-b border-gray-200/30">
+        <h3 class="text-sm font-semibold text-gray-700">The application's commands</h3>
+        <p class="text-xs text-gray-500">Choose one to put it in the box.</p>
+    </div>
+    {{with .Problem}}<div class="p-5"><div class="glass-alert-warning" role="status">The commands couldn't be listed: {{.}}</div></div>{{end}}
+    <div class="p-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        {{range .Groups}}
+        <div>
+            <h4 class="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">{{or .Name "General"}}</h4>
+            <ul class="space-y-0.5">
+                {{range .Commands}}<li><a href="?command={{.Name}}" class="font-mono text-sm text-primary-600 hover:underline" title="{{.Description}}">{{.Name}}</a> <span class="text-xs text-gray-500">{{.Description}}</span></li>{{end}}
+            </ul>
+        </div>
+        {{end}}
+    </div>
+</div>

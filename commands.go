@@ -277,7 +277,8 @@ func (*ResetPasswordCommand) Run(ctx context.Context, out *console.Console) erro
 
 // MenuCommand adds the pages that the menu lacks.
 type MenuCommand struct {
-	admin *Admin
+	admin  *Admin
+	dryRun bool
 }
 
 // Name returns the command's name.
@@ -287,6 +288,14 @@ func (*MenuCommand) Name() string { return "admin:menu" }
 func (*MenuCommand) Description() string {
 	return "Add the resources and pages that are missing from the menu"
 }
+
+// Flags adds the command's options.
+func (c *MenuCommand) Flags(flags *flag.FlagSet) {
+	flags.BoolVar(&c.dryRun, "dry-run", false, "Show the items it would add, and add none")
+}
+
+// errDryRun rolls back the transaction of a dry run.
+var errDryRun = errors.New("dry run")
 
 // Run adds the missing items at the end and leaves the others as they are.
 func (c *MenuCommand) Run(ctx context.Context, out *console.Console) error {
@@ -300,15 +309,22 @@ func (c *MenuCommand) Run(ctx context.Context, out *console.Console) error {
 		if err != nil {
 			return err
 		}
-		created, err = c.admin.fillMenu(ctx, rows, true)
+		if created, err = c.admin.fillMenu(ctx, rows, true); err == nil && c.dryRun {
+			err = errDryRun
+		}
 
 		return err
 	})
-	if err != nil {
+	if err != nil && !errors.Is(err, errDryRun) {
 		return err
 	}
 	if len(created) == 0 {
 		out.Info("The menu already links to every page.")
+
+		return nil
+	}
+	if c.dryRun {
+		out.Infof("It would add to the menu: %s.", strings.Join(created, ", "))
 
 		return nil
 	}

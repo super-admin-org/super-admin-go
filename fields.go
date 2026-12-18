@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -49,6 +50,11 @@ const (
 	uuidKind
 	// listKind is a db.JSON of a slice, such as db.JSON[[]string].
 	listKind
+	// mapKind is a db.JSON[map[string]string].
+	mapKind
+	// nestedKind is a db.JSON of a struct or of a slice of structs, which a
+	// Rows or Embeds writes.
+	nestedKind
 )
 
 var (
@@ -67,6 +73,9 @@ func (f field) base() reflect.Type {
 	return f.Type
 }
 
+// many reports whether the field holds several values: a list or a map.
+func (f field) many() bool { return f.Kind == listKind || f.Kind == mapKind }
+
 // whole reports whether the field is a whole number.
 func (f field) whole() bool {
 	kind := f.base().Kind()
@@ -82,6 +91,16 @@ func modelFields(t reflect.Type) ([]field, error) {
 	}
 	if _, ok := t.FieldByName("ID"); !ok {
 		return nil, fmt.Errorf("%s has no ID field", t)
+	}
+
+	return structFields(t)
+}
+
+// structFields lists the fields of struct type t as modelFields does, for a
+// struct that a JSON column holds, which needs no ID.
+func structFields(t reflect.Type) ([]field, error) {
+	if t.Kind() != reflect.Struct {
+		return nil, fmt.Errorf("%s is not a struct", t)
 	}
 
 	var fields []field
@@ -169,6 +188,9 @@ func kindOf(t reflect.Type) (fieldKind, bool) {
 
 			return listKind, known && (kind == textKind || kind == numberKind)
 		}
+		if isTextMap(t) {
+			return mapKind, true
+		}
 	}
 
 	return 0, false
@@ -187,6 +209,32 @@ func listElem(t reflect.Type) (reflect.Type, bool) {
 	return v.Elem(), true
 }
 
+// isTextMap reports whether t is a db.JSON[map[string]string].
+func isTextMap(t reflect.Type) bool {
+	if t.PkgPath() != reflect.TypeFor[db.JSON[int]]().PkgPath() || !strings.HasPrefix(t.Name(), "JSON[") {
+		return false
+	}
+
+	return t.Field(0).Type == reflect.TypeFor[map[string]string]()
+}
+
+// keyValue is one entry of a map, as a form and a page show it.
+type keyValue struct {
+	Key   string
+	Value string
+}
+
+// mapEntries returns the entries of a map[string]string, ordered by key.
+func mapEntries(v reflect.Value) []keyValue {
+	entries := make([]keyValue, 0, v.Len())
+	for _, key := range v.MapKeys() {
+		entries = append(entries, keyValue{key.String(), v.MapIndex(key).String()})
+	}
+	slices.SortFunc(entries, func(a, b keyValue) int { return strings.Compare(a.Key, b.Key) })
+
+	return entries
+}
+
 // inputFor picks the form input for a field.
 func inputFor(f field) string {
 	switch f.Kind {
@@ -200,6 +248,8 @@ func inputFor(f field) string {
 		return "checkbox"
 	case listKind:
 		return ""
+	case mapKind:
+		return "keyvalue"
 	case uuidKind:
 		return "text"
 	}
@@ -246,6 +296,14 @@ func display(v reflect.Value) string {
 	if _, ok := listElem(v.Type()); ok {
 		return strings.Join(listTexts(v.Field(0)), ", ")
 	}
+	if isTextMap(v.Type()) {
+		var texts []string
+		for _, entry := range mapEntries(v.Field(0)) {
+			texts = append(texts, entry.Key+": "+entry.Value)
+		}
+
+		return strings.Join(texts, ", ")
+	}
 	if v.Kind() == reflect.Float32 || v.Kind() == reflect.Float64 {
 		return valueText(v)
 	}
@@ -279,6 +337,9 @@ func formValue(v reflect.Value) any {
 	}
 	if _, ok := listElem(v.Type()); ok {
 		v = v.Field(0)
+	}
+	if isTextMap(v.Type()) {
+		return mapEntries(v.Field(0))
 	}
 	if v.Kind() == reflect.Slice {
 		return listTexts(v)

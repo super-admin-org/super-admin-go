@@ -161,6 +161,46 @@ func TestImportingAnExtension(t *testing.T) {
 	client.AssertDatabaseCount("admin_menu", menu)
 }
 
+func TestAnExtensionsMenuGroupHoldsItsItems(t *testing.T) {
+	tools := extension{"tools", func(panel *admin.Registrar) error {
+		panel.MenuGroup("Tools", "icon-cogs")
+		panel.SubMenu("Tools", "Hammer", "icon-hammer", "tools/hammer")
+		panel.SubMenu("Tools", "Saw", "icon-cut", "tools/saw")
+		panel.Routes(func(route *routing.Router) {
+			route.Get("/tools/hammer", func(r *web.Request) *web.Response { return web.Text("Hammer") }).Name("hammer")
+		})
+
+		return nil
+	}}
+	client := extendedPanel(t, tools)
+	group := find[admin.Menu](t, client, "title", "Tools")
+	if group.ParentID != 0 || group.URI == nil || *group.URI != "" {
+		t.Errorf("the group is %+v", group)
+	}
+	client.AssertDatabaseHas("admin_menu", db.Values{"uri": "tools/hammer", "parent_id": group.ID}).
+		AssertDatabaseHas("admin_menu", db.Values{"uri": "tools/saw", "parent_id": group.ID})
+	client.Get("/admin/auth/extensions").AssertOK().AssertSeeHTML(`href="/admin/tools/hammer"`)
+
+	// An item that an admin removed comes back in its group.
+	menu, err := model.Query[admin.Menu]().Count(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := model.Query[admin.Menu]().WhereEq("uri", "tools/saw").Delete(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	client.Command("admin:import tools").AssertSuccessful().AssertErrorOutputContains("added 1 menu item")
+	client.AssertDatabaseHas("admin_menu", db.Values{"uri": "tools/saw", "parent_id": group.ID}).AssertDatabaseCount("admin_menu", menu)
+
+	// Without its group, the items come back with a new one.
+	if _, err := model.Query[admin.Menu]().WhereEq("parent_id", group.ID).OrWhereEq("id", group.ID).Delete(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	client.Command("admin:import tools").AssertSuccessful().AssertErrorOutputContains("added 3 menu items")
+	again := find[admin.Menu](t, client, "title", "Tools")
+	client.AssertDatabaseHas("admin_menu", db.Values{"uri": "tools/hammer", "parent_id": again.ID}).AssertDatabaseCount("admin_menu", menu)
+}
+
 func TestImportingKeepsAnAdminsPermissionWithTheSameName(t *testing.T) {
 	client := extendedPanel(t, backups())
 	if _, err := model.Query[admin.Permission]().WhereEq("slug", "ext.backups").Update(client.Context(), db.Values{"slug": "own", "name": "BACKUPS"}); err != nil {
@@ -199,6 +239,7 @@ func TestAWrongExtensionStopsTheStart(t *testing.T) {
 		"has the slug":            with(func(p *admin.Registrar) { p.Permission("X", "x", "/x"); p.Permission("Y", "x", "/y") }),
 		"longer than 50":          with(func(p *admin.Registrar) { p.Menu(strings.Repeat("x", 51), "icon-x", "x") }),
 		"needs a title":           with(func(p *admin.Registrar) { p.Menu("X", "icon-x", "/") }),
+		"MenuGroup must add":      with(func(p *admin.Registrar) { p.SubMenu("Tools", "X", "icon-x", "x") }),
 		"has no Assets":           with(func(p *admin.Registrar) { p.Styles("x.css") }),
 		"isn't in its Assets":     with(func(p *admin.Registrar) { p.Assets(fstest.MapFS{"a.css": {}}); p.Scripts("x.js") }),
 		"use the slug \"events\"": with(func(p *admin.Registrar) { p.Resource(admin.NewResource[Event]("events", "Events")) }),

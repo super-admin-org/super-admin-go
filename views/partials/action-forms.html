@@ -1,0 +1,31 @@
+{{/* The forms of the actions of a list or a detail page. Receives a list of admin.shownAction: Key, Title, Icon, Confirm, Kind, Danger, Route, Fields, Open, IDs. Buttons send them with form="action-KEY". */ -}}
+{{range .}}{{$url := route .Route "action" .Key}}{{if adminCan "POST" $url}}
+{{if .Fields}}
+<div id="action-{{.Key}}-modal" class="glass-modal hidden" role="dialog" aria-modal="true" aria-labelledby="action-{{.Key}}-title"{{if .Open}} data-grid-action-reopen{{end}}>
+    <div class="glass-modal-dialog">
+        <div class="glass-modal-content">
+            <form id="action-{{.Key}}" method="POST" action="{{$url}}" data-grid-action-form="{{.Kind}}">
+                {{csrfField}}
+                <input type="hidden" name="_action" value="{{.Key}}">
+                <div data-grid-action-ids>{{range .IDs}}<input type="hidden" name="ids[]" value="{{.}}">{{end}}</div>
+                <div class="flex items-center justify-between border-b border-gray-200/60 px-5 py-3">
+                    <h3 id="action-{{.Key}}-title" class="text-sm font-semibold text-gray-800">{{.Title}}</h3>
+                    <button type="button" class="text-gray-400 hover:text-gray-600" data-sa-dismiss="modal" aria-label="Close"><i class="icon-times"></i></button>
+                </div>
+                <div class="space-y-4 px-5 py-4">{{range .Fields}}{{template "admin::partials.field" .}}{{end}}</div>
+                <div class="flex justify-end gap-2 border-t border-gray-200/60 px-5 py-3">
+                    <button type="button" class="glass-btn glass-btn-secondary text-sm" data-sa-dismiss="modal">Cancel</button>
+                    <button type="submit" class="glass-btn glass-btn-{{if .Danger}}danger{{else}}primary{{end}} text-sm">{{.Title}}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{{else}}
+<form id="action-{{.Key}}" method="POST" action="{{$url}}" class="hidden" data-grid-action-form="{{.Kind}}"{{with .Confirm}} data-grid-confirm="{{.}}"{{end}}>
+    {{csrfField}}
+    <input type="hidden" name="_action" value="{{.Key}}">
+    <div data-grid-action-ids></div>
+</form>
+{{end}}
+{{end}}{{end}}

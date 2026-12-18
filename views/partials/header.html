@@ -6,10 +6,13 @@
                 onclick="document.getElementById('sidebar').classList.toggle('-translate-x-full')">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
             </button>
+            {{$navbar := adminNavbar}}
+            {{with $navbar.Left}}<div class="navbar-items flex items-center gap-2" data-navbar="left">{{.}}</div>{{end}}
         </div>
 
         {{with adminUser}}
         <div class="flex items-center gap-3">
+            {{with $navbar.Right}}<div class="navbar-items flex items-center gap-2" data-navbar="right">{{.}}</div>{{end}}
             <div class="dropdown">
                 <button type="button" id="user-menu" data-sa-toggle="dropdown" aria-expanded="false" class="flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-primary-600">
                     {{with adminAvatar}}<img src="{{.}}" alt="" class="h-8 w-8 rounded-full object-cover">{{end}}

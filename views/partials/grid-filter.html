@@ -5,34 +5,23 @@
 </div>
 {{end}}
 
+{{range $f := .Tools.Filters}}{{with .Choices}}
+<div class="flex flex-wrap items-center gap-2 border-b border-gray-200/30 px-5 py-2" role="group" aria-label="{{$f.Label}}">
+    <span class="w-24 shrink-0 text-xs font-medium text-gray-600">{{$f.Label}}</span>
+    {{range .}}<a href="{{.URL}}" class="grid-selector-choice no-underline{{if .Selected}} grid-selector-chosen{{end}}"{{if .Selected}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+</div>
+{{end}}{{end}}
+
 {{if .Tools.Filters}}
 <div id="grid-filter" class="filter-box px-5 py-4 border-b border-gray-200/30{{if not .Tools.Filtered}} hidden{{end}}">
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {{range $f := .Tools.Filters}}
-        <div>
-            {{if eq .Input "range" "checkboxes"}}<span class="block mb-1 text-xs font-medium text-gray-600">{{.Label}}</span>
-            {{else}}<label for="{{.Name}}" class="block mb-1 text-xs font-medium text-gray-600">{{.Label}}</label>{{end}}
-
-            {{if eq .Input "range"}}
-            <div class="flex items-center gap-2">
-                <input type="{{.Type}}" name="{{.Name}}[from]" value="{{.From}}"{{with .Step}} step="{{.}}"{{end}} form="grid-form" aria-label="{{.Label}}, from" class="glass-input text-sm">
-                <span class="text-gray-400">–</span>
-                <input type="{{.Type}}" name="{{.Name}}[to]" value="{{.To}}"{{with .Step}} step="{{.}}"{{end}} form="grid-form" aria-label="{{.Label}}, to" class="glass-input text-sm">
-            </div>
-            {{else if eq .Input "checkboxes"}}
-            <div class="flex flex-wrap gap-x-4 gap-y-1 pt-1">
-                {{range .Options}}<label class="inline-flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" name="{{$f.Name}}" value="{{.Value}}" form="grid-form"{{if .Selected}} checked{{end}}> {{.Label}}</label>{{end}}
-            </div>
-            {{else if eq .Input "select"}}
-            <select id="{{.Name}}" name="{{.Name}}" form="grid-form" class="glass-select text-sm">
-                <option value="">All</option>
-                {{range .Options}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
-            </select>
-            {{else}}
-            <input id="{{.Name}}" type="{{.Type}}" name="{{.Name}}" value="{{.Value}}"{{with .Step}} step="{{.}}"{{end}} form="grid-form" class="glass-input text-sm">
-            {{end}}
-            {{with .Error}}<p class="mt-1 text-xs text-red-600" role="alert">{{.}}</p>{{end}}
-        </div>
+        {{if or .Header .Choices}}
+        {{else if eq .Input "hidden"}}
+        {{range .Options}}{{if .Selected}}<input type="hidden" name="{{$f.Name}}" value="{{.Value}}" form="grid-form">{{end}}{{else}}{{with .Value}}<input type="hidden" name="{{$f.Name}}" value="{{.}}" form="grid-form">{{end}}{{end}}
+        {{else}}
+        {{template "admin::partials.filter-input" .}}
+        {{end}}
         {{end}}
     </div>
     <div class="flex items-center gap-2 mt-4">

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html/template"
 	"reflect"
 	"slices"
 	"strconv"
@@ -49,6 +50,19 @@ type Grid[T any] struct {
 	// disk is where the files of Image and File columns are, unless a column
 	// names another disk.
 	disk string
+
+	header, footer       func(ctx context.Context, rows *model.Builder[T]) any
+	fixHeader            bool
+	fixHead, fixTail     int
+	doubleClick, hotKeys bool
+	noSelector           bool
+	actions              []gridAction[T]
+	batchEdit            bool
+	quickNames           []string
+	quick                []*FormField[T]
+	// sortable is the number field that the admin orders the rows by,
+	// dragging them, or nil.
+	sortable *field
 }
 
 type order struct {
@@ -116,6 +130,26 @@ func (g *Grid[T]) orderBy(name string, direction db.Direction) {
 	if f, ok := g.field(name); ok {
 		g.orders = append(g.orders, order{f.Column, direction})
 	}
+}
+
+// Sortable lets the admin order the rows by dragging them by a handle, or
+// moving them with the arrow keys, and save the order with a button above the
+// list. name is a whole number field, such as Position, that keeps the order.
+// The list sorts by it until the admin sorts by a column, and saving gives the
+// rows of the page the numbers they had, in their new order:
+//
+//	g.Sortable("Position")
+func (g *Grid[T]) Sortable(name string) {
+	f, ok := g.field(name)
+	if !ok {
+		return
+	}
+	if !f.whole() || f.Nullable {
+		g.fail(fmt.Errorf("Sortable needs a whole number field that isn't a pointer, and %q isn't one", name))
+
+		return
+	}
+	g.sortable = &f
 }
 
 // PerPage sets how many rows a page shows, and optionally which numbers the
@@ -190,6 +224,8 @@ type listing[T any] struct {
 	query   *model.Builder[T]
 	filters []filterInput
 	sort    order
+	// columns are the columns that the list shows.
+	columns []*Column[T]
 	// invalid is set when a filter's value can't be read. The list is empty
 	// then, since showing unfiltered rows would be misleading.
 	invalid bool
@@ -206,6 +242,7 @@ func (g *Grid[T]) listing(r *web.Request) (*listing[T], error) {
 		return nil, err
 	}
 	l.order()
+	l.columns = l.pickColumns()
 
 	return l, nil
 }
@@ -259,6 +296,9 @@ func (l *listing[T]) order() {
 		name, direction = name[1:], db.Desc
 	}
 	orders := l.grid.orders
+	if f := l.grid.sortable; f != nil && (len(orders) == 0 || orders[0].column != f.Column) {
+		orders = append([]order{{f.Column, db.Asc}}, orders...)
+	}
 	for _, c := range l.grid.columns {
 		if c.sortable && c.field.Column == name {
 			l.sort = order{name, direction}
@@ -274,6 +314,10 @@ func (l *listing[T]) order() {
 		l.query = l.query.OrderByDesc(l.grid.idColumn)
 	}
 }
+
+// dragging reports whether the admin may drag the rows: the list is sorted by
+// the Sortable field, and not by a column.
+func (l *listing[T]) dragging() bool { return l.grid.sortable != nil && l.sort == order{} }
 
 func (l *listing[T]) perPage() int {
 	if n, err := strconv.Atoi(l.params.get("per_page")); err == nil && slices.Contains(l.grid.choices, n) {
@@ -315,13 +359,43 @@ type gridPage struct {
 	// Tools holds the search, filter, and export controls. It is nil for the
 	// panel's own tables, which have none.
 	Tools *gridTools
+
+	// Header and Footer are shown above and below the list, and Totals is the
+	// total row, or nil.
+	Header, Footer template.HTML
+	Totals         []gridCell
+	// FixHeader, FixHead, and FixTail keep the headings and columns in view.
+	FixHeader        bool
+	FixHead, FixTail int
+	// DoubleClick opens a row on a double click, and HotKeys turns on keys.
+	DoubleClick, HotKeys bool
+	// Actions are the list's actions, and BatchEdit whether the selected
+	// rows can be edited one after another.
+	Actions   []shownAction
+	BatchEdit bool
+	// QuickCreate holds the inputs of the quick create row, and QuickOpen
+	// whether it opens at once, to show its errors.
+	QuickCreate []formField
+	QuickOpen   bool
+	// Sortable is whether the admin may drag the rows into another order.
+	Sortable bool
 }
 
-// Span is the number of table columns, with the checkboxes and the actions.
-func (p gridPage) Span() int { return len(p.Headers) + 2 }
+// Span is the number of table columns, with the checkboxes, the handles to
+// drag the rows by, and the actions.
+func (p gridPage) Span() int {
+	if p.Sortable {
+		return len(p.Headers) + 3
+	}
+
+	return len(p.Headers) + 2
+}
 
 type gridHeader struct {
 	Label string
+	// Help explains the column, and Filter is the filter in its heading.
+	Help   string
+	Filter *filterInput
 	// SortURL is empty when the column can't be sorted.
 	SortURL string
 	// Sorted is "asc" or "desc" when the list is sorted by the column.
@@ -333,6 +407,11 @@ type gridRow struct {
 	Cells []gridCell
 	// Locked hides the delete button.
 	Locked bool
+}
+
+// ShowFilters reports whether the list has a filter that the panel shows.
+func (t gridTools) ShowFilters() bool {
+	return slices.ContainsFunc(t.Filters, func(in filterInput) bool { return in.Input != "hidden" && !in.Header && in.Choices == nil })
 }
 
 type gridTools struct {
@@ -353,6 +432,11 @@ type gridTools struct {
 	ExportAllURL      string
 	ExportPageURL     string
 	ExportSelectedURL string
+	// Excel are the links of the exports as Excel workbooks: all, page, and
+	// selected.
+	ExcelAllURL, ExcelPageURL, ExcelSelectedURL string
+	// Columns are the choices of the column selector, or nil without one.
+	Columns []columnChoice
 }
 
 type gridScope struct {
@@ -376,7 +460,7 @@ func (l *listing[T]) tools() *gridTools {
 		Search:            l.params.text("_search"),
 		Sort:              l.params.Get("_sort"),
 		Filters:           l.filters,
-		Filtered:          slices.ContainsFunc(l.filters, filterInput.filled),
+		Filtered:          slices.ContainsFunc(l.filters, func(in filterInput) bool { return !in.Header && in.Choices == nil && in.filled() }),
 		PerPage:           l.perPage(),
 		Choices:           l.grid.choices,
 		Selectable:        l.grid.id != nil,
@@ -385,6 +469,10 @@ func (l *listing[T]) tools() *gridTools {
 		ExportSelectedURL: l.params.url("_export", "selected"),
 	}
 	tools.ResetURL = l.params.only("_sort", "per_page", "_scope")
+	tools.Columns = l.columnChoices()
+	tools.ExcelAllURL = tools.ExportAllURL + "&_format=xlsx"
+	tools.ExcelPageURL = tools.ExportPageURL + "&_format=xlsx"
+	tools.ExcelSelectedURL = tools.ExportSelectedURL + "&_format=xlsx"
 
 	scopes := l.grid.filter.scopes
 	if len(scopes) > 0 {
@@ -403,9 +491,14 @@ func (l *listing[T]) tools() *gridTools {
 }
 
 func (l *listing[T]) headers() []gridHeader {
-	headers := make([]gridHeader, len(l.grid.columns))
-	for i, c := range l.grid.columns {
-		headers[i].Label = c.title
+	headers := make([]gridHeader, len(l.columns))
+	for i, c := range l.columns {
+		headers[i].Label, headers[i].Help = c.title, c.help
+		if c.field != nil && c.path.relation == "" {
+			if j := slices.IndexFunc(l.filters, func(in filterInput) bool { return in.Header && in.Field == c.field.Name }); j >= 0 {
+				headers[i].Filter = &l.filters[j]
+			}
+		}
 		if !c.sortable {
 			continue
 		}
@@ -423,16 +516,23 @@ func (l *listing[T]) headers() []gridHeader {
 	return headers
 }
 
-func (g *Grid[T]) row(ctx context.Context, item T) []gridCell {
-	cells := make([]gridCell, len(g.columns))
-	for i, c := range g.columns {
+func (g *Grid[T]) row(ctx context.Context, item T, columns []*Column[T]) []gridCell {
+	cells := make([]gridCell, len(columns))
+	for i, c := range columns {
 		cells[i] = c.cell(ctx, item)
+		if d := cells[i].Detail; d != nil && d.Kind == "expand" {
+			// The list opens the content in a row of its own.
+			d.InRow = true
+		}
 	}
 
 	return cells
 }
 
 func (res *ResourceOf[T]) index(r *web.Request) *web.Response {
+	if res.tree != nil {
+		return res.showTree(r)
+	}
 	list, err := res.grid.listing(r)
 	if err != nil {
 		return web.Fail(err)
@@ -445,12 +545,27 @@ func (res *ResourceOf[T]) index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	g := res.grid
 	data := gridPage{
 		Title: res.title, Slug: res.routeName(), Headers: list.headers(), Tools: list.tools(),
 		Paginator: page.WithQueryString(), Total: page.Total(), Viewable: true, ReadOnly: res.readOnly,
+		FixHeader: g.fixHeader, FixHead: g.fixHead, FixTail: g.fixTail, DoubleClick: g.doubleClick, HotKeys: g.hotKeys,
 	}
 	for _, item := range page.Items() {
-		data.Rows = append(data.Rows, gridRow{ID: idOf(item), Cells: res.grid.row(r, item)})
+		data.Rows = append(data.Rows, gridRow{ID: idOf(item), Cells: g.row(r, item, list.columns)})
+	}
+	if data.Totals, err = list.totals(r); err != nil {
+		return web.Fail(err)
+	}
+	data.Header, data.Footer = list.around(r)
+	data.BatchEdit = g.batchEdit
+	data.Sortable = list.dragging()
+	if data.QuickCreate, err = g.quickFields(r); err != nil {
+		return web.Fail(err)
+	}
+	data.QuickOpen = len(sessionErrors(r)) > 0 && slices.Equal(first(oldInput(r, "_quick")), []string{"1"})
+	if data.Actions, err = res.shownActions(r); err != nil {
+		return web.Fail(err)
 	}
 
 	return viewPage(r, "grid", data)
@@ -476,9 +591,69 @@ func (res *ResourceOf[T]) destroySelected(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if items, err = res.remove(r, items); err != nil {
+		return deleteFailed(err)
+	}
+	res.removeFiles(r, items...)
+
+	return res.back(r).With("status", fmt.Sprintf("%s: %d deleted.", res.title, len(items)))
+}
+
+// saveRowOrder gives the rows that the admin dragged the numbers of the
+// Sortable field that they had, in the order they now have. Numbers that two
+// rows share become one apart, so the order holds.
+func (res *ResourceOf[T]) saveRowOrder(r *web.Request) *web.Response {
+	var form struct {
+		IDs []string `json:"ids"`
+	}
+	if err := r.ValidateInto(&form); err != nil {
+		return web.Fail(err)
+	}
+	ids, err := res.parseIDs(db.From(r).Dialect(), form.IDs)
+	if err != nil || len(ids) == 0 {
+		return web.Invalid("ids", "Drag the rows into their order first.")
+	}
+	// On PostgreSQL an ID to query is a cast, so the keys come from the text.
+	keys := make([]string, len(ids))
+	for i, text := range form.IDs {
+		value, err := parseText(*res.grid.id, text)
+		if err != nil {
+			return web.Invalid("ids", "Drag the rows into their order first.")
+		}
+		keys[i] = fmt.Sprint(value)
+	}
+	if len(slices.Compact(slices.Sorted(slices.Values(keys)))) != len(keys) {
+		return web.Invalid("ids", "A row can't be in the order twice.")
+	}
+
+	f := res.grid.sortable
 	err = db.Transaction(r, func(ctx context.Context) error {
-		for _, item := range items {
-			if err := model.Delete(ctx, &item); err != nil {
+		items, err := whereAny(model.Query[T](), res.grid.idColumn, ids).Get(ctx)
+		if err != nil {
+			return err
+		}
+		if len(items) != len(ids) {
+			return inputError("ids", "The list has changed since you opened this page, so the order wasn't saved. Try again.")
+		}
+		byKey := map[string]*T{}
+		numbers := make([]int64, len(items))
+		for i := range items {
+			byKey[fmt.Sprint(idOf(items[i]))] = &items[i]
+			numbers[i] = wholeNumber(reflect.ValueOf(items[i]).FieldByIndex(f.Index))
+		}
+		slices.Sort(numbers)
+		for i := 1; i < len(numbers); i++ {
+			numbers[i] = max(numbers[i], numbers[i-1]+1)
+		}
+		for i, key := range keys {
+			item := byKey[key]
+			if item == nil {
+				return inputError("ids", "The list has changed since you opened this page, so the order wasn't saved. Try again.")
+			}
+			if wholeNumber(reflect.ValueOf(*item).FieldByIndex(f.Index)) == numbers[i] {
+				continue
+			}
+			if err := model.Update(ctx, item, db.Values{f.Column: numbers[i]}); err != nil {
 				return err
 			}
 		}
@@ -486,11 +661,20 @@ func (res *ResourceOf[T]) destroySelected(r *web.Request) *web.Response {
 		return nil
 	})
 	if err != nil {
-		return deleteFailed(err)
+		return web.Fail(err)
 	}
-	res.removeFiles(r, items...)
 
-	return res.back(r).With("status", fmt.Sprintf("%s: %d deleted.", res.title, len(items)))
+	// The order is saved at the list's own path.
+	return res.backTo(r, r.URL.Path).With("status", res.title+": the order is saved.")
+}
+
+// wholeNumber reads a signed or unsigned whole number.
+func wholeNumber(v reflect.Value) int64 {
+	if v.CanInt() {
+		return v.Int()
+	}
+
+	return int64(v.Uint())
 }
 
 // parseIDs converts the IDs of a request to values to compare with the ID.
@@ -512,6 +696,9 @@ func (res *ResourceOf[T]) parseIDs(dialect db.Dialect, texts []string) ([]any, e
 
 // deleteFailed explains the failure an admin can do something about.
 func deleteFailed(err error) *web.Response {
+	if refused, ok := errors.AsType[*refusal](err); ok {
+		return web.Invalid("ids", refused.message)
+	}
 	if db.FailureOf(err) == db.ForeignKeyViolation {
 		return web.Invalid("ids", "Nothing was deleted, because other records still use a row.")
 	}

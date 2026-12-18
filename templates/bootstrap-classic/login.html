@@ -1,0 +1,49 @@
+{{/* The admin login page of Bootstrap Classic. Receives a map with Title. */}}
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{.Title}} | Login</title>
+    <link rel="stylesheet" href="{{vendorAsset "admin" "super-admin.css"}}">
+    {{range adminStyles}}<link rel="stylesheet" href="{{.}}">{{end}}
+</head>
+<body class="bc-auth">
+    <main class="bc-auth-box">
+        <h1 class="bc-auth-title">{{.Title}}</h1>
+        <div class="bc-auth-card">
+            <p class="bc-auth-lead">Log in to start your session</p>
+            <form action="{{route "admin.login.attempt"}}" method="POST">
+                {{csrfField}}
+
+                <div class="bc-auth-field">
+                    <label for="username">Username</label>
+                    {{with error "username"}}<div class="glass-alert-danger bc-auth-error" role="alert">{{.}}</div>{{end}}
+                    <div class="bc-input-group">
+                        <span class="bc-input-group-text"><i class="icon-user"></i></span>
+                        <input type="text" name="username" id="username" value="{{old "username"}}" required autofocus class="glass-input" placeholder="Username">
+                    </div>
+                </div>
+
+                <div class="bc-auth-field">
+                    <label for="password">Password</label>
+                    {{with error "password"}}<div class="glass-alert-danger bc-auth-error" role="alert">{{.}}</div>{{end}}
+                    <div class="bc-input-group">
+                        <span class="bc-input-group-text"><i class="icon-lock"></i></span>
+                        <input type="password" name="password" id="password" required class="glass-input" placeholder="Password">
+                    </div>
+                </div>
+
+                <div class="bc-auth-actions">
+                    <label for="remember" class="bc-auth-check">
+                        <input type="checkbox" name="remember" id="remember" value="1" {{if old "remember"}}checked{{end}}>
+                        Remember me
+                    </label>
+                    <button type="submit" class="glass-btn glass-btn-primary">Login</button>
+                </div>
+            </form>
+        </div>
+        <p class="bc-auth-footer">Powered by Super Admin for Laravel Go</p>
+    </main>
+</body>
+</html>

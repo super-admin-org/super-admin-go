@@ -2414,3 +2414,105 @@ body.sidebar-collapsed #sidebar nav span {
 .widget-box > summary::-webkit-details-marker { display: none; }
 .widget-box > summary i { transition: transform 0.15s ease; }
 .widget-box[open] > summary i { transform: rotate(180deg); }
+
+/* --- Form inputs of the Go edition: addons, choice buttons and cards, tags --- */
+.input-group { display: flex; align-items: stretch; }
+.input-group > .glass-input { min-width: 0; flex: 1 1 auto; }
+.input-group > .glass-input:not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.input-group > .glass-input:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.input-addon {
+  @apply inline-flex shrink-0 items-center border border-gray-300 bg-gray-50 px-3 text-sm text-gray-600;
+}
+.input-addon:first-child { @apply rounded-l-lg border-r-0; }
+.input-addon:last-child { @apply rounded-r-lg border-l-0; }
+.choice-buttons { @apply inline-flex flex-wrap overflow-hidden rounded-lg border border-gray-300 bg-white/70; }
+.choice-buttons > label + label { @apply border-l border-gray-300; }
+.choice-buttons span {
+  @apply block cursor-pointer px-3.5 py-1.5 text-sm text-gray-700 transition-colors hover:bg-gray-50;
+}
+.choice-buttons input:checked + span { @apply bg-primary-600 text-white; }
+.choice-buttons input:focus-visible + span { @apply ring-2 ring-inset ring-primary-400; }
+.choice-cards span {
+  @apply block h-full cursor-pointer rounded-lg border border-gray-200 bg-white/70 px-4 py-3 text-sm text-gray-700 transition-colors hover:border-primary-300;
+}
+.choice-cards input:checked + span { @apply border-primary-500 bg-primary-50 text-primary-800 ring-1 ring-primary-500; }
+.choice-cards input:focus-visible + span { @apply ring-2 ring-primary-400; }
+.tag-chip { @apply inline-flex items-center gap-1 rounded-md bg-primary-50 py-0.5 pl-2 pr-1 text-sm text-primary-800; }
+.tag-chip button { @apply rounded px-1 leading-none text-primary-500 hover:bg-primary-100 hover:text-primary-800; }
+[data-tags]:focus-within { @apply ring-2 ring-primary-500/40; }
+[data-listbox-item][hidden] { display: none; }
+.form-tab {
+  @apply -mb-px border-b-2 border-transparent px-4 py-2 text-sm font-medium text-gray-500 transition-colors hover:text-gray-800;
+}
+.form-tab[aria-selected="true"] { @apply border-primary-600 text-primary-700; }
+.form-tab:focus-visible { @apply rounded-t outline-none ring-2 ring-primary-400; }
+
+/* --- Grid cells: small tables, expanded content, and the picture viewer --- */
+.cell-table {
+  @apply min-w-[12rem] border-collapse text-xs;
+}
+.cell-table th {
+  @apply border-b border-gray-200 px-2 py-1 text-left font-semibold normal-case tracking-normal text-gray-500;
+}
+.cell-table td {
+  @apply border-b border-gray-100 px-2 py-1 text-gray-700;
+}
+.glass-table tbody tr.cell-expanded {
+  @apply cursor-default;
+}
+.glass-table tbody tr.cell-expanded > td {
+  @apply bg-white/70 px-6 py-4 text-sm text-gray-700;
+}
+.carousel-viewer img {
+  @apply mx-auto max-h-[70vh] w-auto rounded-lg;
+}
+
+/* --- Inline edits of grid cells --- */
+.cell-inline[aria-busy="true"] { @apply pointer-events-none opacity-60; }
+/* The base rule for [hidden] loses to display utilities such as flex. */
+.cell-inline [hidden] { display: none !important; }
+.cell-inline-open {
+  @apply rounded px-1 text-xs text-gray-400 hover:text-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400;
+}
+
+/* --- Grid tools: fixed headings and columns, the total row --- */
+.grid-fixed-header { @apply max-h-[75vh] overflow-y-auto; }
+.grid-fixed-header thead th { @apply sticky top-0 z-20 bg-white/95 backdrop-blur; }
+.glass-table .grid-fixed-cell { @apply sticky z-10 bg-white/95 backdrop-blur; }
+.grid-fixed-header thead th.grid-fixed-cell { @apply z-30; }
+.glass-table tfoot .grid-total td { @apply border-t-2 border-gray-200 bg-gray-50/80 font-medium text-gray-700; }
+.grid-drag-handle { @apply cursor-grab rounded px-1.5 py-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500; }
+.grid-drag-handle:active { @apply cursor-grabbing; }
+.glass-table tr.grid-dragging td { @apply bg-primary-50/80 opacity-60; }
+.grid-selector-choice { @apply rounded-full border border-gray-200 bg-white/70 px-3 py-0.5 text-xs text-gray-600 hover:border-primary-400 hover:text-primary-700; }
+.grid-selector-choice.grid-selector-chosen { @apply border-primary-500 bg-primary-50 font-medium text-primary-700; }
+
+/* --- Detail pages: JSON values --- */
+.cell-code {
+  @apply max-h-80 overflow-auto rounded-lg bg-gray-50 p-3 font-mono text-xs leading-relaxed text-gray-700 whitespace-pre;
+}
+
+/* --- Widgets: Carousel, Collapse (Callout uses .callout above) --- */
+.widget-carousel [hidden], .widget-collapse [hidden] { display: none !important; }
+.widget-collapse-item + .widget-collapse-item { @apply border-t border-gray-200/30; }
+.widget-collapse-item[open] > summary i { @apply rotate-180; }
+
+/* --- Form pages: the row of steps --- */
+.form-steps { @apply flex flex-wrap gap-x-6 gap-y-2 border-b border-gray-200/30 px-5 py-4; }
+.form-step-link { @apply flex items-center gap-2 text-sm text-gray-500; }
+a.form-step-link:hover { @apply text-primary-600; }
+.form-step-number {
+  @apply flex h-7 w-7 items-center justify-center rounded-full border border-gray-300 text-xs font-semibold tabular-nums;
+}
+.form-step-now .form-step-link { @apply font-semibold text-gray-800; }
+.form-step-now .form-step-number { @apply border-primary-500 bg-primary-500 text-white; }
+.form-step-done .form-step-number { @apply border-emerald-500 bg-emerald-50 text-emerald-600; }
+
+/* --- The message of an action: a note that hides by itself --- */
+.glass-toast {
+  @apply fixed right-4 top-20 z-[60] flex max-w-sm items-start gap-3 rounded-xl border border-gray-200/70 bg-white/95 px-4 py-3 text-sm text-gray-700 shadow-lg;
+  animation: glass-toast-in 0.2s ease-out;
+}
+.glass-toast[hidden] { display: none; }
+@keyframes glass-toast-in { from { opacity: 0; transform: translateY(-0.5rem); } }
+@media (prefers-reduced-motion: reduce) { .glass-toast { animation: none; } }

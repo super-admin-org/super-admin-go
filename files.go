@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -40,6 +41,8 @@ func fileURL(ctx context.Context, disk, stored string) string {
 
 // shownFile is a stored file in a form.
 type shownFile struct {
+	// Path is the stored value.
+	Path string
 	Name string
 	// URL is empty when the disk gives none.
 	URL string
@@ -50,7 +53,7 @@ func showFile(ctx context.Context, disk, stored string) *shownFile {
 		return nil
 	}
 
-	return &shownFile{Name: path.Base(stored), URL: fileURL(ctx, disk, stored)}
+	return &shownFile{Path: stored, Name: path.Base(stored), URL: fileURL(ctx, disk, stored)}
 }
 
 // fileChange is what a request does to the file of one column.
@@ -79,6 +82,51 @@ func (c *fileChange) store(ctx context.Context) (err error) {
 // undo deletes the new file, for when the row wasn't saved. The request may
 // have been canceled by then.
 func (c *fileChange) undo(ctx context.Context) { deleteFile(ctx, c.disk, c.stored) }
+
+// filesChange is what a request does to the files of a list column.
+type filesChange struct {
+	disk      string
+	directory string
+	// kept are the stored files that stay, and removed those that go.
+	kept    []string
+	removed []string
+	uploads []*web.Upload
+	// stored are the new files' paths, once store has run.
+	stored []string
+}
+
+func (c *filesChange) changed() bool { return len(c.uploads) > 0 || len(c.removed) > 0 }
+
+func (c *filesChange) store(ctx context.Context) error {
+	for _, upload := range c.uploads {
+		stored, err := upload.Store(ctx, storage.Use(c.disk), c.directory)
+		if err != nil {
+			return err
+		}
+		c.stored = append(c.stored, stored)
+	}
+
+	return nil
+}
+
+// paths returns the column's new value: the kept files, then the new ones.
+func (c *filesChange) paths() []string { return append(slices.Clone(c.kept), c.stored...) }
+
+func (c *filesChange) undo(ctx context.Context) {
+	for _, stored := range c.stored {
+		deleteFile(ctx, c.disk, stored)
+	}
+}
+
+// removeFile deletes a file that the column f of a row of T named. A file in a
+// list belongs to its row alone, as its name is random.
+func removeFile[T any](ctx context.Context, disk string, f field, stored string) {
+	if f.Kind == listKind {
+		deleteFile(ctx, disk, stored)
+		return
+	}
+	removeUnused[T](ctx, disk, f.Column, stored)
+}
 
 // removeUnused deletes a file that a row of T named in the column, unless
 // another row still does. Call it after the row is saved or deleted.

@@ -112,6 +112,23 @@ func TestTwoFactorLoginAsksForACode(t *testing.T) {
 	thief.Get("/admin").AssertRedirect("/admin/auth/login")
 }
 
+func TestTheBootstrapClassicLoginPagesWork(t *testing.T) {
+	client := signedInPanel(t)
+	client.Put("/admin/auth/templates", url.Values{"template": {"bootstrap-classic"}}).AssertRedirect("/admin/auth/templates")
+	key, _ := protect(t, client)
+
+	phone := client.NewBrowser()
+	phone.Get("/admin/auth/login").AssertOK().AssertSeeHTML(`class="bc-auth"`).AssertSee("Remember me")
+	phone.From("/admin/auth/login").Post("/admin/auth/login", url.Values{"username": {"root"}, "password": {"wrong"}}).
+		AssertRedirect("/admin/auth/login").AssertSee("These credentials do not match our records.").AssertSeeHTML(`value="root"`)
+
+	logIn(phone, "root").AssertRedirect(challengePath).AssertSeeHTML("bc-auth").AssertSee("6-digit code for root").AssertSee("Use a recovery code")
+	code := codeOf(t, phone, key)
+	phone.From(challengePath).Post(challengePath, answer(wrongCode(code))).AssertRedirect(challengePath).AssertSee("The code is not valid.")
+	phone.Post(challengePath, answer(code)).AssertRedirect("/admin")
+	phone.Get("/admin").AssertOK()
+}
+
 func TestTheSecretAndRecoveryCodesAreStoredUnreadable(t *testing.T) {
 	client := signedInPanel(t)
 	key, recovery := protect(t, client)

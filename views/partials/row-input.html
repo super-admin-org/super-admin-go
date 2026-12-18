@@ -1,0 +1,22 @@
+{{/* One input in a row of a HasMany or Rows. Receives an admin.formField whose Value is a string, and whose Key names its errors. */}}
+{{if eq .Input "textarea"}}
+<textarea name="{{.Name}}" rows="2" aria-label="{{.Label}}"{{with .Placeholder}} placeholder="{{.}}"{{end}} class="glass-input w-full min-w-[12rem]">{{.Value}}</textarea>
+{{else if eq .Input "switch" "checkbox"}}
+{{/* The hidden input sends the box's state, so every row sends a value. */}}
+<input type="hidden" name="{{.Name}}" value="{{if eq .Value "1"}}1{{else}}0{{end}}">
+<input type="checkbox" aria-label="{{.Label}}"{{if eq .Value "1"}} checked{{end}} class="rounded mt-2.5" data-row-check>
+{{else if eq .Input "select"}}
+<select name="{{.Name}}" aria-label="{{.Label}}" class="glass-select w-full min-w-[8rem]">
+    {{if .Empty}}<option value="">—</option>{{end}}
+    {{range .Options}}<option value="{{.Value}}"{{if eq .Value $.Value}} selected{{end}}>{{.Label}}</option>{{end}}
+</select>
+{{else if eq .Input "hidden"}}
+<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+{{else}}
+<div class="{{if or .Prepend .Append}}input-group{{end}}">
+    {{with .Prepend}}<span class="input-addon">{{.}}</span>{{end}}
+    <input type="{{.InputType}}"{{with .Step}} step="{{.}}"{{end}}{{with .Min}} min="{{.}}"{{end}}{{with .Max}} max="{{.}}"{{end}} name="{{.Name}}" value="{{.Value}}" aria-label="{{.Label}}"{{with .Placeholder}} placeholder="{{.}}"{{end}} class="glass-input w-full min-w-[8rem]">
+    {{with .Append}}<span class="input-addon">{{.}}</span>{{end}}
+</div>
+{{end}}
+{{with .Key}}{{with error .}}<p class="text-xs text-red-600 mt-1" role="alert">{{.}}</p>{{end}}{{end}}

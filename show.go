@@ -187,6 +187,7 @@ func (s *Show[T]) Many[R any](relation, title string, build func(g *Grid[R])) {
 		// The page can have several tables, so each has parameters of its own.
 		list := &listing[R]{grid: g, params: params{r.URL.Query(), name + "_"}, query: query}
 		list.order()
+		list.columns = list.pickColumns()
 		page, err := list.paginate(r)
 		if err != nil {
 			return "", err
@@ -209,7 +210,7 @@ func (s *Show[T]) Many[R any](relation, title string, build func(g *Grid[R])) {
 			}
 		}
 		for _, row := range page.Items() {
-			data.Rows = append(data.Rows, gridRow{ID: idOf(row), Cells: g.row(r, row)})
+			data.Rows = append(data.Rows, gridRow{ID: idOf(row), Cells: g.row(r, row, list.columns)})
 		}
 
 		return render(r, "partials.related-many", data)
@@ -366,7 +367,7 @@ func (s *Show[T]) fromPages(g *Grid[T], f *Form[T]) {
 			add(c)
 			continue
 		}
-		if ff.input == "password" || ff.input == "hidden" {
+		if ff.layout || ff.nest != nil || ff.input == "password" || ff.input == "hidden" {
 			continue
 		}
 		name := ff.source
@@ -377,7 +378,7 @@ func (s *Show[T]) fromPages(g *Grid[T], f *Form[T]) {
 		}
 		c := newColumn(s.grid, name)
 		c.title = ff.label
-		if ff.uploads() {
+		if ff.uploads() && !ff.multiple() {
 			c.stored, c.image, c.disk = true, ff.input == "image", ff.diskName()
 		}
 		add(*c)
@@ -394,6 +395,8 @@ type showPage struct {
 	Fields  []shownField
 	Tools   []shownTool
 	Panels  []template.HTML
+	// Actions are the row actions with Detail.
+	Actions []shownAction
 
 	NoList, NoEdit, NoDelete bool
 }
@@ -470,6 +473,15 @@ func (res *ResourceOf[T]) show(r *web.Request) *web.Response {
 	}
 	if page.Panels, err = s.renderPanels(r, &item); err != nil {
 		return web.Fail(err)
+	}
+	actions, err := res.shownActions(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	for i, a := range res.grid.actions {
+		if about := a.about(); about.detail {
+			page.Actions = append(page.Actions, actions[i])
+		}
 	}
 
 	return viewPage(r, "show", page)

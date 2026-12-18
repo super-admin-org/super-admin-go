@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -15,7 +16,8 @@ import (
 )
 
 // Widget is a piece of a page: a Box, an InfoBox, a Table, Tabs, an Alert, a
-// View, Text, or HTML, or a Row or Stack of others. Widgets escape the text
+// Callout, a Carousel, a Collapse, a View, Text, or HTML, or a Row or Stack of
+// others. Widgets escape the text
 // they show. Only HTML, and a template.HTML in a Table, is shown as markup.
 //
 // An application can add its own by writing Render.
@@ -105,6 +107,39 @@ type Alert struct {
 	Text  string
 	// Dismissible adds a button that hides the alert until the next request.
 	Dismissible bool
+}
+
+// Callout is a note with a colored edge, for a remark beside other content.
+type Callout struct {
+	// Style is danger, warning, info, or success. The default is danger.
+	Style string
+	Title string
+	Text  string
+}
+
+// Carousel shows pictures one at a time, with buttons to the others.
+type Carousel struct {
+	Title  string
+	Slides []Slide
+	// Height is the height of the pictures in pixels. The default is 300.
+	Height int
+}
+
+// Slide is a picture of a Carousel: its URL, and a caption below it.
+type Slide struct {
+	Image   string
+	Caption string
+}
+
+// Collapse shows titles that the admin opens to see their content. Opening
+// one closes the others.
+type Collapse []CollapseItem
+
+// CollapseItem is one of a Collapse. Open shows it open at first.
+type CollapseItem struct {
+	Title   string
+	Content Widget
+	Open    bool
 }
 
 // render renders one of the panel's partials.
@@ -360,6 +395,65 @@ func (a Alert) Render(ctx context.Context) (template.HTML, error) {
 	return render(ctx, "widgets.alert", map[string]any{
 		"Title": a.Title, "Text": a.Text, "Class": class, "Icon": icon, "Dismissible": a.Dismissible,
 	})
+}
+
+var calloutClasses = map[string]string{
+	"success": "callout-success",
+	"info":    "callout-info",
+	"warning": "callout-warning",
+	"danger":  "callout-danger",
+}
+
+// Render implements Widget.
+func (c Callout) Render(ctx context.Context) (template.HTML, error) {
+	class, err := styleOf("Callout", calloutClasses, c.Style, "danger")
+	if err != nil {
+		return "", err
+	}
+
+	return render(ctx, "widgets.callout", map[string]any{"Title": c.Title, "Text": c.Text, "Class": class})
+}
+
+// Render implements Widget.
+func (c Carousel) Render(ctx context.Context) (template.HTML, error) {
+	if c.Height < 0 {
+		return "", errors.New("super admin: a Carousel's Height can't be below 0")
+	}
+
+	type shownSlide struct {
+		Slide
+		// Label is the slide's place, such as "2 of 5".
+		Label string
+	}
+	slides := make([]shownSlide, len(c.Slides))
+	for i, slide := range c.Slides {
+		slides[i] = shownSlide{slide, fmt.Sprintf("%d of %d", i+1, len(c.Slides))}
+	}
+
+	return render(ctx, "widgets.carousel", map[string]any{
+		"ID": "carousel-" + strings.ToLower(rand.Text()[:10]), "Title": c.Title, "Slides": slides, "Height": cmp.Or(c.Height, 300),
+	})
+}
+
+// Render implements Widget.
+func (c Collapse) Render(ctx context.Context) (template.HTML, error) {
+	type shownItem struct {
+		Title   string
+		Content template.HTML
+		Open    bool
+	}
+	items := make([]shownItem, len(c))
+	for i, item := range c {
+		content, err := renderWidget(ctx, item.Content)
+		if err != nil {
+			return "", err
+		}
+		items[i] = shownItem{item.Title, content, item.Open}
+	}
+
+	// The items of one Collapse share a name, so the browser opens one at a
+	// time.
+	return render(ctx, "widgets.collapse", map[string]any{"Name": "collapse-" + strings.ToLower(rand.Text()[:10]), "Items": items})
 }
 
 // styleOf returns the class for a widget's color. A misspelled one is an

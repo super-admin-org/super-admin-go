@@ -179,8 +179,12 @@ func TestTheSummaryExplainsTheErrors(t *testing.T) {
 	client.Get("/admin/logs/quiet.log").AssertOK().AssertSee("No errors or warnings.").AssertDontSee("How to fix")
 	client.Get("/admin/logs/plain.log").AssertOK().AssertDontSee("Summary")
 	client.Get("/admin/logs/empty.log").AssertOK().AssertDontSee("Summary").AssertSee("No entries.")
+}
 
-	client, _ = openLogs(t, files, logviewer.New().WithoutSummary())
+// One panel per test: a second panel on a shared database would wait for the
+// first one's transaction.
+func TestWithoutSummaryShowsOnlyTheEntries(t *testing.T) {
+	client, _ := openLogs(t, map[string]string{"x.log": "time=2026-02-01T10:00:04Z level=WARN msg=\"Courier API: Closed\"\n"}, logviewer.New().WithoutSummary())
 	client.Get("/admin/logs/x.log?level=warning").AssertOK().AssertDontSee("Summary").AssertSee("Courier API: Closed")
 }
 

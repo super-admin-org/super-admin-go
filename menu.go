@@ -483,21 +483,24 @@ func (a *Admin) fillMenu(ctx context.Context, rows []Menu, own bool) ([]string, 
 	}
 
 	if own {
-		items := []Menu{{Title: "Dashboard", Icon: "icon-chart-bar", URI: ptr("/")}}
+		items := []menuEntry{{Menu: Menu{Title: "Dashboard", Icon: "icon-chart-bar", URI: ptr("/")}}}
 		for _, res := range a.resources {
-			items = append(items, menuItem(res))
+			items = append(items, menuEntry{Menu: menuItem(res)})
 		}
 		for _, e := range a.installed {
 			items = append(items, e.menuItems()...)
 		}
-		for _, item := range items {
-			if itemFor(rows, menuPath(item)) != nil {
-				continue
+		var err error
+		rows, err = addEntries(rows, items, func(item *Menu) error {
+			if err := model.Create(ctx, item); err != nil {
+				return err
 			}
-			item.Order = nextOrder(rows)
-			if err := add(item); err != nil {
-				return nil, err
-			}
+			created = append(created, item.Title)
+
+			return nil
+		})
+		if err != nil {
+			return nil, err
 		}
 	}
 

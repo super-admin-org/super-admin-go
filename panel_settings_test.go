@@ -238,6 +238,35 @@ func TestAdminsSwitchTheTemplate(t *testing.T) {
 	}
 }
 
+func TestTheBootstrapClassicTemplateComesWithThePackage(t *testing.T) {
+	client := signedInPanel(t)
+	const path = "/admin/auth/templates"
+	client.Get(path).AssertOK().AssertSee("Bootstrap Classic").AssertSee("#263544").AssertSee("bootstrap-classic")
+
+	client.Put(path, url.Values{"template": {"bootstrap-classic"}}).AssertRedirect(path).AssertSee("Template switched to Bootstrap Classic.")
+	page := client.Get("/admin/events").AssertOK().AssertSeeHTML("/vendor/admin-bootstrap-classic/bootstrap-classic.css?id=")
+	assertOrder(t, page, "super-admin.css", "bootstrap-classic.css")
+	client.Get("/vendor/admin-bootstrap-classic/bootstrap-classic.css").AssertOK().AssertSee("--bc-menu-bg: #263544")
+	client.NewBrowser().Get("/admin/auth/login").AssertOK().AssertSeeHTML("bootstrap-classic.css")
+
+	client.Command("admin:template").AssertSuccessful().AssertOutputContains("bootstrap-classic").AssertOutputContains("Bootstrap Classic")
+	if err := startError(t, nil, admin.New().Template("bootstrap-classic", oceanFiles(nil))); err == nil || !strings.Contains(err.Error(), "two templates") {
+		t.Errorf("an application's template took the name of the package's: %v", err)
+	}
+
+	byEnv := newPanelWith(t, laravel.Options{Packages: []laravel.Package{admin.New()}}, laraveltest.Env(map[string]string{"ADMIN_TEMPLATE": "bootstrap-classic"}))
+	byEnv.Get("/admin/auth/login").AssertOK().AssertSeeHTML("bootstrap-classic.css")
+
+	// An application's template may build on it.
+	teal := fstest.MapFS{
+		"template.json":   {Data: []byte(`{"label": "Classic Teal", "extends": "bootstrap-classic", "css": ["teal.css"]}`)},
+		"assets/teal.css": {Data: []byte(`:root { --bc-primary: #0d9488; }`)},
+	}
+	extended := newPanelWith(t, laravel.Options{Packages: []laravel.Package{admin.New().Template("classic-teal", teal)}}, laraveltest.Env(map[string]string{"ADMIN_TEMPLATE": "classic-teal"}))
+	login := extended.Get("/admin/auth/login").AssertOK().AssertSeeHTML(`class="bc-auth"`)
+	assertOrder(t, login, "super-admin.css", "bootstrap-classic.css", "teal.css")
+}
+
 func TestTheTemplateCommand(t *testing.T) {
 	client := templatesPanel(t, laraveltest.Env(map[string]string{"ADMIN_TEMPLATE": "ocean"}))
 	client.Get("/admin").AssertSee("Ocean header")

@@ -928,14 +928,13 @@ function initGrids() {
       });
     }
 
-    const exportLink = grid.querySelector('[data-grid-export]');
-    if (exportLink) {
+    grid.querySelectorAll('[data-grid-export]').forEach((exportLink) => {
       const base = exportLink.getAttribute('href');
       exportLink.addEventListener('click', () => {
         const ids = chosen().map((box) => `ids[]=${encodeURIComponent(box.value)}`);
         exportLink.href = [base, ...ids].join('&');
       });
-    }
+    });
 
     // Leave empty inputs out of the URL.
     const form = grid.querySelector('[data-grid-form]');
@@ -980,3 +979,480 @@ window.SuperAdminUI = SuperAdminUI;
 window.SuperAdminUI.Popover = SaPopover;
 window.SuperAdminUI.Tooltip = SaTooltip;
 window.SuperAdminUI.Modal = SaModal;
+
+/* -------------------------------------------------------------------- */
+/* Grid cells                                                           */
+/* -------------------------------------------------------------------- */
+
+/** The buttons of cells: copy, show a secret, expand, modal and pictures. */
+(() => {
+  // A modal inside a card would be placed by the card, so it moves to the body.
+  document.addEventListener(
+    'click',
+    (e) => {
+      const trigger = e.target.closest('[data-cell-modal]');
+      if (!trigger) return;
+      const modal = document.querySelector(trigger.getAttribute('data-sa-target'));
+      if (modal && modal.parentNode !== document.body) document.body.append(modal);
+    },
+    true,
+  );
+
+  let viewer = null;
+  const showPicture = (images, index) => {
+    if (!viewer) {
+      viewer = document.createElement('div');
+      viewer.id = 'cell-carousel';
+      viewer.className = 'glass-modal hidden';
+      viewer.setAttribute('role', 'dialog');
+      viewer.setAttribute('aria-modal', 'true');
+      viewer.setAttribute('aria-label', 'Pictures');
+      viewer.innerHTML = `
+        <div class="glass-modal-dialog glass-modal-lg">
+          <div class="glass-modal-content carousel-viewer">
+            <div class="flex items-center justify-between border-b border-gray-200/60 px-5 py-3">
+              <span class="text-sm text-gray-600" data-carousel-count></span>
+              <button type="button" class="text-gray-400 hover:text-gray-600" data-sa-dismiss="modal" aria-label="Close"><i class="icon-times"></i></button>
+            </div>
+            <div class="flex items-center gap-2 p-4">
+              <button type="button" class="glass-btn glass-btn-secondary glass-btn-sm" data-carousel-step="-1" aria-label="Previous picture"><i class="icon-chevron-left"></i></button>
+              <div class="flex-1"><img alt="" data-carousel-image></div>
+              <button type="button" class="glass-btn glass-btn-secondary glass-btn-sm" data-carousel-step="1" aria-label="Next picture"><i class="icon-chevron-right"></i></button>
+            </div>
+          </div>
+        </div>`;
+      document.body.append(viewer);
+    }
+    const show = (i) => {
+      const at = (i + images.length) % images.length;
+      viewer.dataset.at = at;
+      viewer.querySelector('[data-carousel-image]').src = images[at];
+      viewer.querySelector('[data-carousel-count]').textContent = `${at + 1} of ${images.length}`;
+      viewer.querySelectorAll('[data-carousel-step]').forEach((b) => (b.hidden = images.length < 2));
+    };
+    viewer.step = (by) => show(Number(viewer.dataset.at) + by);
+    show(index);
+    SuperAdminUI._modalOpen(viewer);
+  };
+
+  document.addEventListener('click', (e) => {
+    const copy = e.target.closest('[data-cell-copy]');
+    if (copy) {
+      navigator.clipboard?.writeText(copy.dataset.cellCopy).then(() => {
+        copy.querySelector('i').className = 'icon-check text-emerald-600';
+        setTimeout(() => (copy.querySelector('i').className = 'icon-copy'), 1500);
+      });
+      return;
+    }
+    const secret = e.target.closest('[data-cell-secret]');
+    if (secret) {
+      secret.nextElementSibling.hidden = false;
+      secret.remove();
+      return;
+    }
+    const expand = e.target.closest('[data-cell-expand]');
+    if (expand) {
+      const content = document.getElementById(expand.getAttribute('aria-controls'));
+      const open = expand.getAttribute('aria-expanded') !== 'true';
+      expand.setAttribute('aria-expanded', open ? 'true' : 'false');
+      expand.querySelector('[data-cell-expand-icon]').className = open ? 'icon-caret-down' : 'icon-caret-right';
+      if (content) content.hidden = !open;
+      return;
+    }
+    const picture = e.target.closest('[data-carousel-open]');
+    if (picture) {
+      const root = picture.closest('[data-carousel]');
+      const images = [...root.querySelector('[data-carousel-images]').content.querySelectorAll('img')].map((img) => img.src);
+      showPicture(images, Number(picture.dataset.carouselOpen));
+      return;
+    }
+    const step = e.target.closest('[data-carousel-step]');
+    if (step && viewer) viewer.step(Number(step.dataset.carouselStep));
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (!viewer || viewer.classList.contains('hidden')) return;
+    if (e.key === 'ArrowLeft') viewer.step(-1);
+    if (e.key === 'ArrowRight') viewer.step(1);
+  });
+})();
+
+// Inline edits of list cells. Each edit saves one field through the row's
+// update route, which checks it with the form's rules, and the answer is the
+// cell as it now shows.
+(function () {
+  const token = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
+
+  const fail = (box, message) => {
+    const error = box.querySelector('[data-inline-error]');
+    if (error) {
+      error.textContent = message;
+      error.hidden = false;
+    }
+  };
+
+  const send = (box, pairs, undo, name) => {
+    const body = new URLSearchParams();
+    body.append('_inline', name || box.dataset.inline);
+    body.append('_cell', box.dataset.inlineCell);
+    pairs.forEach(([name, value]) => body.append(name, value));
+    box.setAttribute('aria-busy', 'true');
+    box.querySelectorAll('[data-inline-error]').forEach((error) => (error.hidden = true));
+    fetch(box.dataset.inlineUrl, {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: { 'X-CSRF-TOKEN': token(), Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      body,
+    })
+      .then((response) => response.json().then((answer) => ({ ok: response.ok, answer })))
+      .then(({ ok, answer }) => {
+        if (ok && answer.reload) {
+          window.location.reload();
+          return;
+        }
+        if (ok && answer.cell) {
+          const cell = box.closest('td');
+          cell.innerHTML = answer.cell;
+          cell.querySelector('[data-inline-open], [data-inline-switch], [data-inline-select]')?.focus();
+          return;
+        }
+        box.removeAttribute('aria-busy');
+        if (undo) undo();
+        fail(box, answer.message || 'The change wasn\u2019t saved.');
+      })
+      .catch(() => {
+        box.removeAttribute('aria-busy');
+        if (undo) undo();
+        fail(box, 'The change wasn\u2019t saved. Check the connection and try again.');
+      });
+  };
+
+  const close = (box) => {
+    box.querySelector('[data-inline-form]').hidden = true;
+    box.querySelector('[data-inline-shown]').hidden = false;
+    box.querySelector('[data-inline-open]').focus();
+  };
+
+  document.addEventListener('click', (e) => {
+    const open = e.target.closest('[data-inline-open]');
+    if (open) {
+      const box = open.closest('[data-inline]');
+      const form = box.querySelector('[data-inline-form]');
+      form.reset();
+      box.querySelectorAll('[data-inline-error]').forEach((error) => (error.hidden = true));
+      box.querySelector('[data-inline-shown]').hidden = true;
+      form.hidden = false;
+      form.querySelector('input:not([type=hidden]), textarea, select')?.focus();
+      return;
+    }
+    const cancel = e.target.closest('[data-inline-cancel]');
+    if (cancel) {
+      close(cancel.closest('[data-inline]'));
+      return;
+    }
+    const move = e.target.closest('[data-inline-move]');
+    if (move) send(move.closest('[data-inline]'), [['_move', move.dataset.inlineMove]]);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const form = e.target.closest?.('[data-inline-form]');
+    if (form) {
+      e.preventDefault();
+      close(form.closest('[data-inline]'));
+    }
+  });
+
+  document.addEventListener('submit', (e) => {
+    const form = e.target.closest('[data-inline-form]');
+    if (!form) return;
+    e.preventDefault();
+    const box = form.closest('[data-inline]');
+    const pairs = [...new FormData(form).entries()];
+    // A list of checkboxes with none checked still sends its name.
+    if (form.dataset.inlineList !== undefined && !pairs.some(([name]) => name === box.dataset.inline + '[]')) {
+      pairs.push([box.dataset.inline, '']);
+    }
+    send(box, pairs);
+  });
+
+  document.addEventListener('change', (e) => {
+    const toggle = e.target.closest('[data-inline-switch]');
+    if (toggle) {
+      const box = toggle.closest('[data-inline]');
+      send(box, [[toggle.name, toggle.checked ? toggle.value : toggle.dataset.off]], () => (toggle.checked = !toggle.checked), toggle.name);
+      return;
+    }
+    const select = e.target.closest('[data-inline-select]');
+    if (select) {
+      const box = select.closest('[data-inline]');
+      const before = select.dataset.value;
+      send(box, [[select.name, select.value]], () => (select.value = before));
+    }
+  });
+})();
+
+// The list's double click, keys, and fixed columns.
+(function () {
+  document.addEventListener('dblclick', (e) => {
+    const row = e.target.closest('tr[data-grid-open]');
+    if (!row || e.target.closest('a, button, input, select, textarea, label, [data-inline]')) return;
+    window.location.assign(row.dataset.gridOpen);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    const grid = document.querySelector('[data-grid-hotkeys]');
+    if (!grid || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    if (e.target.closest('input, textarea, select, [contenteditable]') || document.querySelector('.glass-modal:not(.hidden)')) return;
+    const press = (selector) => {
+      const target = grid.querySelector(selector) || document.querySelector(selector);
+      if (!target) return false;
+      e.preventDefault();
+      target.click();
+      return true;
+    };
+    switch (e.key) {
+      case 's': {
+        const search = grid.querySelector('[data-grid-search]');
+        if (search) {
+          e.preventDefault();
+          search.focus();
+        }
+        break;
+      }
+      case 'f':
+        press('[data-sa-target="#grid-filter"]');
+        break;
+      case 'c':
+        press('[data-grid-create]');
+        break;
+      case 'r':
+        e.preventDefault();
+        window.location.reload();
+        break;
+      case 'ArrowLeft':
+      case 'ArrowRight': {
+        const current = grid.querySelector('.glass-pagination [aria-current="page"]');
+        const next = e.key === 'ArrowLeft' ? current?.previousElementSibling : current?.nextElementSibling;
+        if (next?.href) {
+          e.preventDefault();
+          next.click();
+        }
+        break;
+      }
+    }
+  });
+
+  // A filter menu in a heading would be cut off by the scrolling table, so it
+  // opens fixed below its button.
+  document.addEventListener(
+    'click',
+    (e) => {
+      const button = e.target.closest('[data-column-filter]');
+      if (!button) return;
+      const menu = button.nextElementSibling;
+      const box = button.getBoundingClientRect();
+      menu.style.position = 'fixed';
+      menu.style.top = `${box.bottom + 4}px`;
+      menu.style.left = `${Math.max(8, Math.min(box.left, window.innerWidth - 272))}px`;
+    },
+    true,
+  );
+  window.addEventListener('scroll', () => document.querySelectorAll('[data-column-filter][aria-expanded="true"]').forEach((b) => b.click()), { passive: true });
+
+  // Fixed columns stick at the sum of the widths before them.
+  const fix = () => {
+    document.querySelectorAll('[data-grid-fix]').forEach((box) => {
+      const [head, tail] = box.dataset.gridFix.split(' ').map(Number);
+      const table = box.querySelector('table');
+      const selectable = !!table.querySelector('thead [data-grid-select-all]');
+      const dragging = !!table.querySelector('thead [data-grid-drag-head]');
+      table.querySelectorAll('tr').forEach((row) => {
+        const cells = [...row.children];
+        if (cells.length === 1) return;
+        const left = cells.slice(0, head + (selectable ? 1 : 0) + (dragging ? 1 : 0));
+        const right = tail > 0 ? cells.slice(-tail) : [];
+        let offset = 0;
+        left.forEach((cell) => {
+          cell.classList.add('grid-fixed-cell');
+          cell.style.left = offset + 'px';
+          offset += cell.getBoundingClientRect().width;
+        });
+        offset = 0;
+        right.reverse().forEach((cell) => {
+          cell.classList.add('grid-fixed-cell');
+          cell.style.right = offset + 'px';
+          offset += cell.getBoundingClientRect().width;
+        });
+      });
+    });
+  };
+  document.addEventListener('DOMContentLoaded', fix);
+  document.addEventListener('pjax:complete', fix);
+  window.addEventListener('resize', fix);
+})();
+
+// A Sortable list: the admin drags a row by its handle, or moves it with the
+// arrow keys, and the Save order button appears. The form sends the IDs in the
+// order the rows now have.
+(() => {
+  const start = () => {
+    document.querySelectorAll('[data-grid-order]').forEach((form) => {
+      const body = form.closest('[data-grid]').querySelector('tbody');
+      let dragged = null;
+      // The rows of a row's expanded cells move with it.
+      const group = (row) => {
+        const rows = [row];
+        for (let next = row.nextElementSibling; next && !next.hasAttribute('data-grid-row'); next = next.nextElementSibling) rows.push(next);
+        return rows;
+      };
+      const after = (row) => group(row).at(-1).nextElementSibling;
+      const place = (row, before) => {
+        group(row).forEach((part) => body.insertBefore(part, before));
+        form.hidden = false;
+      };
+
+      body.querySelectorAll('[data-grid-drag]').forEach((handle) => {
+        const row = handle.closest('tr');
+        handle.addEventListener('pointerdown', () => (row.draggable = true));
+        handle.addEventListener('pointerup', () => (row.draggable = false));
+        row.addEventListener('dragstart', (e) => {
+          dragged = row;
+          row.classList.add('grid-dragging');
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', '');
+        });
+        row.addEventListener('dragend', () => {
+          row.draggable = false;
+          row.classList.remove('grid-dragging');
+          dragged = null;
+        });
+        handle.addEventListener('keydown', (e) => {
+          if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+          e.preventDefault();
+          const rows = [...body.querySelectorAll('[data-grid-row]')];
+          const i = rows.indexOf(row);
+          if (e.key === 'ArrowUp' && i > 0) place(row, rows[i - 1]);
+          if (e.key === 'ArrowDown' && i < rows.length - 1) place(row, after(rows[i + 1]));
+          handle.focus();
+        });
+      });
+
+      body.addEventListener('dragover', (e) => {
+        if (!dragged) return;
+        e.preventDefault();
+        const target = e.target.closest('[data-grid-row]');
+        if (!target || target === dragged) return;
+        const box = target.getBoundingClientRect();
+        place(dragged, e.clientY > box.top + box.height / 2 ? after(target) : target);
+      });
+      body.addEventListener('drop', (e) => dragged && e.preventDefault());
+    });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+
+// The list's actions. An action's form holds the IDs of its rows, which the
+// row's button or the selected checkboxes give it.
+(function () {
+  const fill = (form, ids) => {
+    const box = form.querySelector('[data-grid-action-ids]');
+    box.replaceChildren(
+      ...ids.map((id) => {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'ids[]';
+        input.value = id;
+        return input;
+      }),
+    );
+  };
+  const openModal = (form) => {
+    const modal = form.closest('.glass-modal');
+    if (modal.parentElement !== document.body) document.body.append(modal);
+    SuperAdminUI._modalOpen(modal);
+    modal.querySelector('input:not([type=hidden]), select, textarea')?.focus();
+  };
+  const selected = () => [...document.querySelectorAll('[data-grid-select]:checked')].map((box) => box.value);
+
+  document.addEventListener('click', (e) => {
+    const open = e.target.closest('[data-grid-action-open]');
+    if (open) {
+      e.preventDefault();
+      const form = document.getElementById(open.getAttribute('form'));
+      fill(form, open.name === 'ids[]' ? [open.value] : []);
+      openModal(form);
+      return;
+    }
+    const run = e.target.closest('[data-grid-action-run]');
+    if (run) {
+      const form = document.getElementById('action-' + run.dataset.gridActionRun);
+      const ids = selected();
+      if (!form || ids.length === 0) return;
+      fill(form, ids);
+      if (form.closest('.glass-modal')) openModal(form);
+      else form.requestSubmit();
+      return;
+    }
+    const edit = e.target.closest('[data-grid-batch-edit]');
+    if (edit) {
+      const [first, ...rest] = selected();
+      if (first === undefined) return;
+      const link = edit.dataset.gridBatchEdit.replace(/\/0\/edit$/, '/' + encodeURIComponent(first) + '/edit');
+      const query = new URLSearchParams(rest.map((id) => ['ids[]', id]));
+      window.location.assign(rest.length ? link + '?' + query : link);
+    }
+  });
+
+  document.addEventListener('submit', (e) => {
+    const form = e.target.closest('[data-grid-action-form]');
+    if (form?.dataset.gridConfirm && !window.confirm(form.dataset.gridConfirm)) e.preventDefault();
+  });
+
+  const reopen = () => document.querySelectorAll('[data-grid-action-reopen]').forEach((modal) => openModal(modal.querySelector('form')));
+  document.addEventListener('DOMContentLoaded', reopen);
+  document.addEventListener('pjax:complete', reopen);
+})();
+
+// Widgets: the buttons of a Carousel, and the question of a form with Confirm.
+(function () {
+  document.addEventListener('click', (e) => {
+    const move = e.target.closest('[data-carousel-move]');
+    if (!move) return;
+    const carousel = move.closest('[data-widget-carousel]');
+    const slides = [...carousel.querySelectorAll('[data-carousel-slide]')];
+    const at = slides.findIndex((slide) => !slide.hidden);
+    const next = (at + Number(move.dataset.carouselMove) + slides.length) % slides.length;
+    slides.forEach((slide, i) => (slide.hidden = i !== next));
+    const count = carousel.querySelector('[data-carousel-at]');
+    if (count) count.textContent = next + 1 + ' / ' + slides.length;
+  });
+
+  document.addEventListener('submit', (e) => {
+    const form = e.target.closest('form[data-confirm]');
+    if (form && !window.confirm(form.dataset.confirm)) e.preventDefault();
+  });
+})();
+
+// The message of an action: a note hides after a while, and a dialog opens.
+(function () {
+  const start = () => {
+    document.querySelectorAll('[data-toast]').forEach((toast) => {
+      let timer = setTimeout(() => (toast.hidden = true), 6000);
+      // A note stays while the pointer or the keyboard is on it.
+      toast.addEventListener('mouseenter', () => clearTimeout(timer));
+      toast.addEventListener('focusin', () => clearTimeout(timer));
+      toast.addEventListener('mouseleave', () => (timer = setTimeout(() => (toast.hidden = true), 3000)));
+      toast.querySelector('[data-toast-close]')?.addEventListener('click', () => (toast.hidden = true));
+    });
+    document.querySelectorAll('[data-toast-alert]').forEach((dialog) => {
+      // Without scripts the dialog shows as it is; with them it opens as a modal.
+      dialog.classList.add('hidden');
+      SuperAdminUI._modalOpen(dialog);
+      dialog.querySelector('[data-sa-dismiss]')?.focus();
+    });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();

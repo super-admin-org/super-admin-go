@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"slices"
+	"strings"
 	"time"
 	"uuid"
 
@@ -42,8 +44,15 @@ func bindType(f field, input string) reflect.Type {
 	switch input {
 	case "file", "image":
 		return reflect.TypeFor[*web.Upload]()
-	case "checkboxes", "multiselect":
+	case "files", "images":
+		return reflect.TypeFor[[]*web.Upload]()
+	case "checkboxes", "multiselect", "listbox":
 		return reflect.TypeFor[[]string]()
+	case "tags", "list":
+		// An empty item binds as nil, where a string would be required.
+		return reflect.TypeFor[[]*string]()
+	case "keyvalue":
+		return reflect.TypeFor[keyValueInput]()
 	case "select", "radio":
 		return reflect.TypeFor[string]()
 	case "date":
@@ -143,6 +152,78 @@ func (f field) wrap(value reflect.Value) reflect.Value {
 	ptr.Elem().Set(value)
 
 	return ptr
+}
+
+// keyValueInput is what a KeyValue field sends: its keys, and the value of
+// each key at the same position.
+type keyValueInput struct {
+	Keys   []*string `json:"keys"`
+	Values []*string `json:"values"`
+}
+
+// entries returns the entries that have a key or a value.
+func (in keyValueInput) entries() []keyValue { return pairs(texts(in.Keys), texts(in.Values)) }
+
+// pairs returns each key with the value at its position, without the empty
+// entries.
+func pairs(keys, values []string) []keyValue {
+	var entries []keyValue
+	for i, key := range keys {
+		var value string
+		if i < len(values) {
+			value = values[i]
+		}
+		if key != "" || value != "" {
+			entries = append(entries, keyValue{key, value})
+		}
+	}
+
+	return entries
+}
+
+// texts returns bound items, with "" for the empty ones.
+func texts(items []*string) []string {
+	texts := make([]string, len(items))
+	for i, item := range items {
+		if item != nil {
+			texts[i] = *item
+		}
+	}
+
+	return texts
+}
+
+// mapValue returns entries as the value of a db.JSON[map[string]string] field.
+// No entries in a nullable field is nil.
+func mapValue(f field, entries []keyValue) reflect.Value {
+	if len(entries) == 0 && f.Nullable {
+		return reflect.Zero(f.Type)
+	}
+	m := make(map[string]string, len(entries))
+	for _, entry := range entries {
+		m[entry.Key] = entry.Value
+	}
+	value := reflect.New(f.base()).Elem()
+	value.Field(0).Set(reflect.ValueOf(m))
+
+	return f.wrap(value)
+}
+
+// typedTexts returns the items that a Tags or List field sent, without the
+// empty ones. Tags keep each value once.
+func typedTexts(input string, texts []string) []string {
+	var kept []string
+	for _, text := range texts {
+		if input == "tags" {
+			text = strings.TrimSpace(text)
+		}
+		if text == "" || input == "tags" && slices.Contains(kept, text) {
+			continue
+		}
+		kept = append(kept, text)
+	}
+
+	return kept
 }
 
 // choiceValue converts the texts of the chosen options to the field's type.

@@ -1,6 +1,9 @@
 {{/*
     A list page. Receives an admin.gridPage: Title, Slug, Headers (Label, SortURL, Sorted),
-    Rows (ID, Cells, Locked), Viewable, ReadOnly, Paginator, Total, Span (the number of table columns), and Tools, which is nil for the panel's own tables.
+    Rows (ID, Cells, Locked), Viewable, ReadOnly, Paginator, Total, Span (the number of table columns), Header, Footer,
+    Totals (the cells of the total row), FixHeader, FixHead, FixTail, DoubleClick, HotKeys, Actions (Key, Title, Icon, Confirm, Kind,
+    Danger, Route, Fields, Open, IDs), BatchEdit, Sortable (the rows can be dragged into another order), and Tools, which is
+    nil for the panel's own tables.
 */}}
 {{template "admin::layout" .}}
 
@@ -9,16 +12,27 @@
 {{define "content"}}
 {{$page := .}}
 {{$selectable := and .Tools .Tools.Selectable}}
+{{$order := ""}}{{if .Sortable}}{{$route := route (print "admin." .Slug ".order")}}{{if adminCan "PUT" $route}}{{$order = $route}}{{end}}{{end}}
 {{with error "ids"}}<div class="glass-alert-danger mb-4" role="alert">{{.}}</div>{{end}}
-<div class="glass-card" data-grid>
+<div class="glass-card" data-grid{{if .HotKeys}} data-grid-hotkeys{{end}}>
     <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b border-gray-200/30">
         <h3 class="text-sm font-semibold text-gray-700">{{.Title}} <span class="text-gray-400 font-normal">({{.Total}})</span></h3>
         <div class="flex flex-wrap items-center gap-2">
+            {{with $order}}
+            <form id="grid-order" method="POST" action="{{.}}" hidden data-grid-order>
+                {{csrfField}}
+                {{methodField "PUT"}}
+                <button type="submit" class="glass-btn glass-btn-primary text-sm"><i class="icon-save"></i> Save order</button>
+            </form>
+            {{end}}
             {{if .Tools}}{{template "admin::partials.grid-tools" .}}{{end}}
+            {{range .Actions}}{{if eq .Kind "grid"}}{{if adminCan "POST" (route .Route "action" .Key)}}
+            <button type="{{if .Fields}}button{{else}}submit{{end}}" form="action-{{.Key}}"{{if .Fields}} data-grid-action-open{{end}} class="glass-btn glass-btn-{{if .Danger}}danger{{else}}secondary{{end}} text-sm"><i class="{{or .Icon "icon-bolt"}}"></i> {{.Title}}</button>
+            {{end}}{{end}}{{end}}
             {{if not .ReadOnly}}
             {{$create := route (print "admin." .Slug ".create")}}
             {{if adminCan "GET" $create}}
-            <a href="{{$create}}" class="glass-btn glass-btn-primary text-sm"><i class="icon-plus"></i> New</a>
+            <a href="{{$create}}" class="glass-btn glass-btn-primary text-sm" data-grid-create><i class="icon-plus"></i> New</a>
             {{end}}
             {{end}}
         </div>
@@ -26,10 +40,25 @@
 
     {{if .Tools}}{{template "admin::partials.grid-filter" .}}{{end}}
 
-    <div class="relative overflow-x-auto">
+    {{with .QuickCreate}}{{$store := route (print "admin." $page.Slug ".store")}}{{if adminCan "POST" $store}}
+    <div class="border-b border-gray-200/30 px-5 py-2">
+        <button type="button" class="text-sm text-primary-600 hover:underline" data-sa-toggle="collapse" data-sa-target="#grid-quick-create" aria-expanded="{{$page.QuickOpen}}"><i class="icon-plus"></i> Quick create</button>
+        <form id="grid-quick-create" method="POST" action="{{$store}}" class="mt-2 flex flex-wrap items-start gap-3{{if not $page.QuickOpen}} hidden{{end}}">
+            {{csrfField}}
+            <input type="hidden" name="_quick" value="1">
+            {{range .}}<div class="min-w-[12rem] flex-1">{{template "admin::partials.field" .}}</div>{{end}}
+            <button type="submit" class="glass-btn glass-btn-primary text-sm mt-6"><i class="icon-check"></i> Add</button>
+        </form>
+    </div>
+    {{end}}{{end}}
+
+    {{with .Header}}<div class="px-5 py-3 border-b border-gray-200/30">{{.}}</div>{{end}}
+
+    <div class="relative overflow-x-auto{{if .FixHeader}} grid-fixed-header{{end}}"{{if or .FixHead .FixTail}} data-grid-fix="{{.FixHead}} {{.FixTail}}"{{end}}>
         <table class="glass-table">
             <thead>
                 <tr>
+                    {{if $order}}<th class="w-8" data-grid-drag-head><span class="sr-only">Order</span></th>{{end}}
                     {{if $selectable}}<th class="w-10"><input type="checkbox" data-grid-select-all aria-label="Select every row of this page"></th>{{end}}
                     {{range .Headers}}{{template "admin::partials.grid-header" .}}{{end}}
                     <th class="text-right">Actions</th>
@@ -37,10 +66,19 @@
             </thead>
             <tbody>
                 {{range $row := .Rows}}
-                <tr>
+                {{$open := ""}}
+                {{if $page.DoubleClick}}
+                {{if not $page.ReadOnly}}{{$edit := route (print "admin." $page.Slug ".edit") "id" $row.ID}}{{if adminCan "GET" $edit}}{{$open = $edit}}{{end}}{{end}}
+                {{if and (not $open) $page.Viewable}}{{$show := route (print "admin." $page.Slug ".show") "id" $row.ID}}{{if adminCan "GET" $show}}{{$open = $show}}{{end}}{{end}}
+                {{end}}
+                <tr{{with $open}} data-grid-open="{{.}}"{{end}}{{if $order}} data-grid-row{{end}}>
+                    {{if $order}}<td class="w-8"><button type="button" class="grid-drag-handle" data-grid-drag title="Drag to move the row, or use the arrow keys" aria-label="Move row {{$row.ID}}"><i class="icon-grip-vertical"></i></button><input type="hidden" name="ids[]" value="{{$row.ID}}" form="grid-order"></td>{{end}}
                     {{if $selectable}}<td><input type="checkbox" name="ids[]" value="{{$row.ID}}" form="grid-selection" data-grid-select aria-label="Select row {{$row.ID}}"></td>{{end}}
                     {{range .Cells}}<td>{{template "admin::partials.cell" .}}</td>{{end}}
                     <td class="text-right whitespace-nowrap">
+                        {{range $page.Actions}}{{if eq .Kind "row"}}{{if adminCan "POST" (route .Route "action" .Key)}}
+                        <button type="{{if .Fields}}button{{else}}submit{{end}}" form="action-{{.Key}}" name="ids[]" value="{{$row.ID}}"{{if .Fields}} data-grid-action-open{{end}} class="glass-btn glass-btn-{{if .Danger}}danger{{else}}secondary{{end}} glass-btn-xs" title="{{.Title}}"><i class="{{or .Icon "icon-bolt"}}"></i><span class="sr-only">{{.Title}}</span></button>
+                        {{end}}{{end}}{{end}}
                         {{if $page.Viewable}}
                         {{$show := route (print "admin." $page.Slug ".show") "id" $row.ID}}
                         {{if adminCan "GET" $show}}
@@ -63,12 +101,27 @@
                         {{end}}
                     </td>
                 </tr>
+                {{range .Cells}}{{with .Detail}}{{if .InRow}}
+                <tr id="{{.ID}}" class="cell-expanded" hidden><td colspan="{{$page.Span}}">{{.Content}}</td></tr>
+                {{end}}{{end}}{{end}}
                 {{else}}
                 <tr><td colspan="{{.Span}}" class="text-center text-gray-400 py-8">{{if and .Tools (or .Tools.Filtered .Tools.Search .Tools.Scope)}}No rows match.{{else}}No rows yet.{{end}}</td></tr>
                 {{end}}
             </tbody>
+            {{with .Totals}}
+            <tfoot>
+                <tr class="grid-total">
+                    {{if $order}}<td></td>{{end}}
+                    {{if $selectable}}<td></td>{{end}}
+                    {{range $i, $cell := .}}<td>{{if and (eq $i 0) $cell.Blank}}<span class="font-semibold">Total</span>{{else}}{{template "admin::partials.cell" $cell}}{{end}}</td>{{end}}
+                    <td></td>
+                </tr>
+            </tfoot>
+            {{end}}
         </table>
     </div>
+
+    {{with .Footer}}<div class="px-5 py-3 border-t border-gray-200/30">{{.}}</div>{{end}}
 
     <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-t border-gray-200/30">
         {{if .Tools}}
@@ -81,4 +134,5 @@
         {{with .Paginator}}{{template "admin::partials.pagination" .}}{{end}}
     </div>
 </div>
+{{template "admin::partials.action-forms" .Actions}}
 {{end}}

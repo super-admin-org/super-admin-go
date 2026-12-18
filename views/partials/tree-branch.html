@@ -1,0 +1,21 @@
+{{/* One row of a resource's tree, with the rows below it. Receives an admin.treeBranch: ID, Title, Children, Slug, Editable. */}}
+<li class="dd-item" data-id="{{.ID}}">
+    <div class="dd-handle">
+        <span class="dd-content">{{.Title}}</span>
+        <span class="dd-actions dd-nodrag">
+            {{$show := route (print "admin." .Slug ".show") "id" .ID}}
+            {{if adminCan "GET" $show}}<a href="{{$show}}" class="dd-action-btn" title="View"><i class="icon-eye"></i><span class="sr-only">View</span></a>{{end}}
+            {{if .Editable}}{{$edit := route (print "admin." .Slug ".edit") "id" .ID}}
+            {{if adminCan "GET" $edit}}<a href="{{$edit}}" class="dd-action-btn dd-action-edit" title="Edit"><i class="icon-edit"></i><span class="sr-only">Edit</span></a>{{end}}{{end}}
+            {{$destroy := route (print "admin." .Slug ".destroy") "id" .ID}}
+            {{if adminCan "DELETE" $destroy}}
+            <form method="POST" action="{{$destroy}}" onsubmit="return confirm({{if .Children}}'Delete this row and every row below it?'{{else}}'Delete this row?'{{end}})">
+                {{csrfField}}
+                {{methodField "DELETE"}}
+                <button type="submit" class="dd-action-btn dd-action-delete" title="Delete"><i class="icon-trash"></i><span class="sr-only">Delete</span></button>
+            </form>
+            {{end}}
+        </span>
+    </div>
+    <ol class="dd-list">{{range .Children}}{{template "admin::partials.tree-branch" .}}{{end}}</ol>
+</li>

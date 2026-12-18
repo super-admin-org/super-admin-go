@@ -1,0 +1,34 @@
+{{/* One input of a list's filters. Receives an admin.filterInput. */ -}}
+{{$f := . -}}
+<div>
+    {{if eq .Input "range" "checkboxes" "group"}}<span class="block mb-1 text-xs font-medium text-gray-600">{{.Label}}</span>
+    {{else}}<label for="{{.Name}}" class="block mb-1 text-xs font-medium text-gray-600">{{.Label}}</label>{{end}}
+
+    {{if eq .Input "range"}}
+    <div class="flex items-center gap-2">
+        <input type="{{.Type}}" name="{{.Name}}[from]" value="{{.From}}"{{with .Step}} step="{{.}}"{{end}} form="grid-form" aria-label="{{.Label}}, from" class="glass-input text-sm">
+        <span class="text-gray-400">–</span>
+        <input type="{{.Type}}" name="{{.Name}}[to]" value="{{.To}}"{{with .Step}} step="{{.}}"{{end}} form="grid-form" aria-label="{{.Label}}, to" class="glass-input text-sm">
+    </div>
+    {{else if eq .Input "group"}}
+    <div class="flex items-center gap-2">
+        <select name="{{.OperatorName}}" form="grid-form" aria-label="{{.Label}}, how to compare" class="glass-select text-sm" style="width: 9rem">
+            {{range .Operators}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+        </select>
+        <input type="{{.Type}}" name="{{.Name}}" value="{{.Value}}"{{with .Step}} step="{{.}}"{{end}} form="grid-form" aria-label="{{.Label}}" class="glass-input text-sm">
+    </div>
+    {{else if eq .Input "checkboxes"}}
+    <div class="flex flex-wrap gap-x-4 gap-y-1 pt-1">
+        {{range .Options}}<label class="inline-flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" name="{{$f.Name}}" value="{{.Value}}" form="grid-form"{{if .Selected}} checked{{end}}> {{.Label}}</label>{{end}}
+    </div>
+    {{else if eq .Input "select"}}
+    <select id="{{.Name}}" name="{{.Name}}" form="grid-form" class="glass-select text-sm">
+        <option value="">All</option>
+        {{range .Options}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+    {{else}}
+    <input id="{{.Name}}" type="{{.Type}}" name="{{.Name}}" value="{{.Value}}"{{with .Step}} step="{{.}}"{{end}}{{with .Min}} min="{{.}}"{{end}}{{with .Max}} max="{{.}}"{{end}} form="grid-form" class="glass-input text-sm">
+    {{end}}
+    {{with .Help}}<p class="mt-1 text-xs text-gray-500">{{.}}</p>{{end}}
+    {{with .Error}}<p class="mt-1 text-xs text-red-600" role="alert">{{.}}</p>{{end}}
+</div>

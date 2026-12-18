@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html/template"
 	"reflect"
 	"slices"
 	"strings"
@@ -35,6 +36,8 @@ type Form[T any] struct {
 	fields []*FormField[T]
 	// disk is where files go unless a field names another disk.
 	disk string
+	// saving and saved are the resource's hooks.
+	saving, saved []func(ctx context.Context, item *T, creating bool) error
 }
 
 // FormField is one field of a Form. Its methods return the field, so calls can
@@ -68,11 +71,51 @@ type FormField[T any] struct {
 	// choices are the options given with Options, which are checked at startup.
 	choices []Option
 	options func(ctx context.Context) ([]Option, error)
+	// itemOptions loads the options for the row, in place of options: the
+	// rows that a TreeParent can choose. treeParent marks that field.
+	itemOptions func(ctx context.Context, item *T) ([]Option, error)
+	treeParent  bool
 	// related is whether the options are rows of another table.
 	related bool
 
 	disk      string
 	directory string
+
+	// style is "buttons" or "cards" for radio buttons and boxes, and "" for
+	// the plain ones.
+	style string
+	// prepend and append are shown before and after the input.
+	prepend, append string
+	// low, high, and stepSize limit a number. They are nil when not set.
+	low, high, stepSize *float64
+	// end is the second field of a range, such as DateRange.
+	end *FormField[T]
+	// span is the title of a range's row.
+	span string
+	// grouped is whether another item shows the field: the end of a range,
+	// or a member of a Fieldset.
+	grouped bool
+	// layout is whether the item writes nothing: a Divider, HTML, or a
+	// Fieldset.
+	layout bool
+	// html is the content of an HTML item.
+	html template.HTML
+	// members are the items of a Fieldset, and collapsed whether it starts
+	// closed.
+	members   []*FormField[T]
+	collapsed bool
+	// readonly and disabled fields show their value, and a request can't
+	// change it. A readonly field writes its Default on the create page.
+	readonly, disabled bool
+	// unique is whether Unique checks the field against the table.
+	unique bool
+	// trigger and whenText are the field and the value that show a When
+	// item, and conditions those that every field inside it needs to count.
+	trigger    *FormField[T]
+	whenText   string
+	conditions []condition[T]
+	// nest is the form of a HasMany, Rows, or Embeds.
+	nest nestedPart
 }
 
 // links is a many-to-many relationship that a field writes.
@@ -308,7 +351,7 @@ func relatedRows(t reflect.Type, keyColumn, label string) (field, func(ctx conte
 	if k < 0 {
 		return field{}, nil, fmt.Errorf("%s has no key %q of a type the panel can use", t, keyColumn)
 	}
-	if l < 0 || fields[l].Kind == listKind {
+	if l < 0 || fields[l].many() {
 		return field{}, nil, fmt.Errorf("%s has no field %q that can name a row", t, label)
 	}
 	key, name := fields[k], fields[l]
@@ -386,18 +429,7 @@ func (f *Form[T]) fail(err error) { f.grid.fail(err) }
 
 // check returns every mistake made while the form was configured.
 func (f *Form[T]) check() (err error) {
-	seen := map[string]bool{}
-	for _, ff := range f.fields {
-		f.fail(ff.check())
-		if seen[ff.name] {
-			f.fail(fmt.Errorf("two fields write %q", ff.name))
-		}
-		seen[ff.name] = true
-	}
-	if len(f.fields) == 0 {
-		f.fail(errors.New("the form has no fields"))
-	}
-	if err := errors.Join(f.grid.errs...); err != nil {
+	if err := f.checkFields(); err != nil {
 		return err
 	}
 
@@ -412,6 +444,29 @@ func (f *Form[T]) check() (err error) {
 	return nil
 }
 
+// checkFields checks the fields, for a form that saves no model too.
+func (f *Form[T]) checkFields() error {
+	seen := map[string]bool{}
+	for _, ff := range f.fields {
+		if ff.trigger != nil && ff.trigger.locked() {
+			f.fail(fmt.Errorf("the field %q is Readonly or disabled, so its When can't change", ff.trigger.name))
+		}
+		if ff.layout {
+			continue
+		}
+		f.fail(ff.check())
+		if seen[ff.name] {
+			f.fail(fmt.Errorf("two fields write %q", ff.name))
+		}
+		seen[ff.name] = true
+	}
+	if len(f.fields) == 0 {
+		f.fail(errors.New("the form has no fields"))
+	}
+
+	return errors.Join(f.grid.errs...)
+}
+
 // relations returns the relationships that the edit page shows.
 func (f *Form[T]) relations() []string {
 	relations := slices.Clone(f.grid.relation)
@@ -419,27 +474,52 @@ func (f *Form[T]) relations() []string {
 		if ff.links != nil && !slices.Contains(relations, ff.links.path.relation) {
 			relations = append(relations, ff.links.path.relation)
 		}
+		if ff.nest != nil && ff.nest.relation() != "" && !slices.Contains(relations, ff.nest.relation()) {
+			relations = append(relations, ff.nest.relation())
+		}
 	}
 
 	return relations
 }
 
 func (ff *FormField[T]) choosing() bool {
-	return slices.Contains([]string{"select", "radio", "multiselect", "checkboxes"}, ff.input)
+	return slices.Contains([]string{"select", "radio", "multiselect", "checkboxes", "listbox"}, ff.input)
 }
 
-func (ff *FormField[T]) uploads() bool { return ff.input == "file" || ff.input == "image" }
+// uploads reports whether the field stores uploaded files.
+func (ff *FormField[T]) uploads() bool {
+	return ff.input == "file" || ff.input == "image" || ff.multiple()
+}
+
+// multiple reports whether the field stores a list of uploaded files.
+func (ff *FormField[T]) multiple() bool { return ff.input == "files" || ff.input == "images" }
+
+// typed reports whether the field holds free input for each item of a list or
+// a map.
+func (ff *FormField[T]) typed() bool {
+	return ff.input == "tags" || ff.input == "list" || ff.input == "keyvalue"
+}
 
 // check returns the field's mistake, if it has one.
 func (ff *FormField[T]) check() error {
 	if ff.shown != nil {
 		return ff.shown.check()
 	}
-	if ff.choosing() && ff.options == nil {
+	if ff.nest != nil {
+		if ff.initial != nil || ff.required != nil || len(ff.rules)+len(ff.rulesFor) > 0 {
+			return fmt.Errorf("the item %q takes no Default, Required, Optional, or Rules. Give them to the fields of its form", ff.name)
+		}
+
+		return ff.nest.check()
+	}
+	if ff.choosing() && ff.options == nil && !ff.treeParent {
 		return fmt.Errorf("the field %q needs Options or OptionsFrom", ff.name)
 	}
+	if ff.low != nil && ff.high != nil && *ff.low > *ff.high {
+		return fmt.Errorf("the field %q has a Range whose minimum is above its maximum", ff.name)
+	}
 	if ff.required != nil && !*ff.required && ff.field != nil && !ff.field.Nullable &&
-		ff.field.Kind != textKind && ff.field.Kind != boolKind && ff.field.Kind != listKind {
+		ff.field.Kind != textKind && ff.field.Kind != boolKind && !ff.field.many() {
 		return fmt.Errorf("the field %q can't be Optional, because it has no empty value. Make it a pointer, such as *%s", ff.name, ff.field.Type)
 	}
 	for _, option := range ff.choices {
@@ -493,7 +573,7 @@ func (ff *FormField[T]) Placeholder(text string) *FormField[T] {
 // Default fills in the input on the create page. For a field with several
 // values, give a slice.
 func (ff *FormField[T]) Default(value any) *FormField[T] {
-	if ff.uploads() || ff.shown != nil || ff.input == "password" {
+	if ff.uploads() || ff.shown != nil || ff.layout || ff.input == "password" {
 		ff.form.fail(fmt.Errorf("the field %q can't have a Default", ff.name))
 	}
 	ff.initial = value
@@ -506,6 +586,9 @@ func (ff *FormField[T]) Default(value any) *FormField[T] {
 func (ff *FormField[T]) Required() *FormField[T] {
 	required := true
 	ff.required = &required
+	if ff.end != nil {
+		ff.end.Required()
+	}
 
 	return ff
 }
@@ -515,6 +598,9 @@ func (ff *FormField[T]) Required() *FormField[T] {
 func (ff *FormField[T]) Optional() *FormField[T] {
 	required := false
 	ff.required = &required
+	if ff.end != nil {
+		ff.end.Optional()
+	}
 
 	return ff
 }
@@ -541,10 +627,11 @@ func (ff *FormField[T]) RulesFor(rules func(item T) []validation.Rule) *FormFiel
 
 // Unique refuses a value that another row has.
 func (ff *FormField[T]) Unique() *FormField[T] {
-	if ff.field == nil || ff.field.Kind == listKind || ff.uploads() {
+	if ff.field == nil || ff.field.many() || ff.uploads() || ff.nest != nil {
 		ff.form.fail(fmt.Errorf("the field %q can't be Unique", ff.name))
 		return ff
 	}
+	ff.unique = true
 
 	return ff.RulesFor(func(item T) []validation.Rule {
 		unique := model.Unique[T](ff.field.Column)
@@ -576,7 +663,7 @@ func (ff *FormField[T]) Options(options ...Option) *FormField[T] {
 
 // OptionsFrom loads the choices for each request, such as from another table.
 func (ff *FormField[T]) OptionsFrom(options func(ctx context.Context) ([]Option, error)) *FormField[T] {
-	if !ff.choosing() {
+	if !ff.choosing() && ff.input != "tags" {
 		ff.form.fail(fmt.Errorf("the field %q has no choices", ff.name))
 	}
 	ff.options = options
@@ -614,7 +701,7 @@ func (ff *FormField[T]) Directory(directory string) *FormField[T] {
 
 func (ff *FormField[T]) checkUpload(method string) {
 	if !ff.uploads() {
-		ff.form.fail(fmt.Errorf("the field %q isn't a File or an Image, so it has no %s", ff.name, method))
+		ff.form.fail(fmt.Errorf("the field %q doesn't store files, so it has no %s", ff.name, method))
 	}
 }
 

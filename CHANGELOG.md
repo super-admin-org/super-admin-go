@@ -2,6 +2,64 @@
 
 This package follows [semantic versioning](https://semver.org). While it is at `0.x`, a minor version may change the API, and this file lists every such change under **Breaking**.
 
+## 0.2.0 (not released yet)
+
+### Forms
+
+- 21 more inputs: `URL`, `IP`, `Phone`, `Color`, `Time`, `Month`, `Year`, `Currency`, `Rate`, `Slider`, `Icon`, `Timezone`, `Listbox`, `Tags`, `List`, `KeyValue`, `MultipleFile`, `MultipleImage`, `DateRange`, `DatetimeRange` and `TimeRange`.
+- `Divider`, `HTML` and `Fieldset` arrange a form. A fieldset can start `Collapsed`.
+- Options `Buttons` and `Cards` for `Radio` and `Checkbox`, `Prepend`, `Append` and `Symbol` for text and number inputs, and `Range` and `Step` for numbers and sliders.
+- Errors of the items of a list show under the list.
+- `Tab` and `Row` arrange fields, and `When` shows fields only while another input has a value. A request neither checks nor writes the hidden ones.
+- `HasMany` edits the rows of a `has_many` relationship in a table. `Rows` edits a `db.JSON[[]T]` column as a table, and `Embeds` a `db.JSON[T]` column as a group of inputs.
+- `Readonly` and `Disable` show a value that the admin can't change.
+- The footer asks where to go after saving: the list, the detail page, the edit page or a new create page.
+
+### Lists
+
+- Column options `Prefix`, `Suffix`, `Copyable`, `Secret`, `ProgressBar`, `Downloadable`, `Carousel`, `Table`, `QRCode`, `Expand`, `Modal`, `Help` and `Hide`.
+- Edit in the list with `Editable`, `Textarea`, `Switch`, `Select`, `Radio`, `Checkbox` and `Grid.SwitchGroup`. The form's rules check the change, and the hooks run. `Orderable` moves rows up and down.
+- Filters `NotEqual`, `NotIn`, `StartsWith`, `EndsWith`, `Day`, `Month`, `Year`, `Time`, `Group` and `Where`, with the options `Help`, `Hidden` and `Selector`. `Column.Filter` puts a filter in a column's heading.
+- A column menu, `TotalRow`, `Header`, `Footer`, `FixHeader`, `FixColumns`, `DoubleClick`, `HotKeys` and `QuickCreate`.
+- `RowAction`, `BatchAction` and `GridAction` run your code on rows, with a form of their own when they need input. `BatchEdit` opens the edit pages of the checked rows one after another.
+- Exports as Excel workbooks, besides CSV.
+- Column options `Using`, `JSON`, `HTML` and `FileSize`, which detail pages use too.
+- Action options `Detail`, which shows a row action on the detail page too, `Then`, which opens another page after it, and `Alert`. An action's message shows in a note that goes away by itself, or with `Alert` in a dialog.
+- `Grid.Sortable` lets the admin drag the rows into order by a handle, or move them with the arrow keys, and save the order with **Save order**. A whole-number field keeps the order.
+
+### Pages and widgets
+
+- `NewForm` adds a page with a form whose input is a struct of your own, and `NewSteps` a page of forms that the admin fills in one after another.
+- Widgets `Callout`, `Carousel` and `Collapse`.
+- `Admin.Navbar` adds widgets to the top bar.
+- The operation log leaves out the passwords of action forms too.
+
+### Commands
+
+- `admin` lists the panel's commands.
+- `admin:permissions` adds permissions for the resources and pages: list, view, create, edit, delete, and the actions of a list.
+- `admin:menu --dry-run` shows the items that the command would add.
+- `admin:export-seed` writes the menu, roles and permissions, and with `--users` the accounts, to a seeder of the application. `RestoreTables` puts them back.
+- `admin:make`, `admin:action`, `admin:form` and `admin:extend` write a resource built from a model's fields, an action, a form page and an extension to the application.
+
+### Extensions
+
+- The **Helpers** extension: a scaffold that writes a model, a migration and a resource from a form or from an existing table, a database terminal, a page that runs the application's commands, and a list of the routes.
+- `Registrar.MenuGroup` and `SubMenu` put an extension's menu items in a group.
+
+### Look
+
+- The package comes with a second template, **Bootstrap Classic**: the look of the PHP package's template of the same name, with its own login and two-factor pages, over the same pages and scripts as Tailwind Light. Choose it under **Admin > Templates**, or with `ADMIN_TEMPLATE=bootstrap-classic`. An application's template may extend it.
+
+### Resources
+
+- Hooks `Saving`, `Saved`, `Deleting` and `Deleted` run in the transaction of the save or the delete. `Refuse` stops it with a message for the admin.
+- `Tree` shows the rows as a tree that the admin orders by dragging, with `MaxDepth`, `Branch` and `Query`. `Form.TreeParent` chooses a row's parent. Deleting a row of a tree deletes the rows below it too.
+
+### Breaking
+
+- A `db.JSON[map[string]string]` field now shows on the default pages, with a `KeyValue` input on the forms. Before, the panel left it out. List the fields with `Columns` and `Fields`, or use `Form`, to leave it out again.
+
 ## 0.1.1
 
 - pkg.go.dev finds the package with the search words `super-admin` and `superadmin` too. Nothing else changed.
@@ -30,6 +88,11 @@ The first release, for Laravel for Go 0.3 (`go.laravel.com v0.3.0`) and Go 1.27.
 - The menu page shows the menu as a tree. Admins drag items to another place or below another item, and choose icons from a list.
 - Two-factor login with an authenticator app and recovery codes: off, optional, or required for everyone.
 - Operation log of the admins' requests, with search, filters and export. Passwords, tokens and other secrets are left out.
+
+### Extensions
+
+- The **Helpers** extension: a scaffold that writes a model, a migration and a resource from a form or from an existing table, a database terminal, a page that runs the application's commands, and a list of the routes.
+- `Registrar.MenuGroup` and `SubMenu` put an extension's menu items in a group.
 
 ### Look
 

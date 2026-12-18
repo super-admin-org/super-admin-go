@@ -1,0 +1,59 @@
+{{/*
+    The database terminal. Receives a helpers.sqlPage: Connections, Connection, Query, Ran, Error, and the result:
+    Columns, Rows (Text, Null), Vertical, More, Changed (-1 for a query), and Took.
+*/}}
+<div class="glass-card mb-4">
+    <form method="POST" action="{{route "admin.helpers.database.run"}}" class="p-5 space-y-3">
+        {{csrfField}}
+        <div class="flex flex-wrap items-center gap-3">
+            <label for="connection" class="text-sm font-medium text-gray-700">Connection</label>
+            {{$chosen := or (old "connection") .Connection}}
+            <select id="connection" name="connection" class="glass-select text-sm" style="width: 14rem">
+                {{range .Connections}}<option value="{{.}}"{{if eq . $chosen}} selected{{end}}>{{.}}</option>{{end}}
+            </select>
+            <span class="text-xs text-gray-500">End a query with <code>\G</code> to show each row as a list.</span>
+        </div>
+        {{with error "connection"}}<p class="text-sm text-red-600" role="alert">{{.}}</p>{{end}}
+        <label for="query" class="sr-only">Query</label>
+        <textarea id="query" name="query" rows="5" spellcheck="false" placeholder="select * from admin_users" class="glass-input w-full font-mono text-sm">{{or .Query (old "query")}}</textarea>
+        {{with error "query"}}<p class="text-sm text-red-600" role="alert">{{.}}</p>{{end}}
+        <div class="flex justify-end">
+            <button type="submit" class="glass-btn glass-btn-primary text-sm"><i class="icon-play"></i> Run</button>
+        </div>
+    </form>
+</div>
+
+{{if .Ran}}
+<div class="glass-card" data-sql-result>
+    {{if .Error}}
+    <div class="p-5"><div class="glass-alert-danger" role="alert"><pre class="whitespace-pre-wrap break-all font-mono text-sm">{{.Error}}</pre></div></div>
+    {{else if ge .Changed 0}}
+    <div class="p-5 font-mono text-sm text-gray-700">Query OK, {{.Changed}} {{if eq .Changed 1}}row{{else}}rows{{end}} affected ({{.Took}})</div>
+    {{else if not .Rows}}
+    <div class="p-5 font-mono text-sm text-gray-700">Empty set ({{.Took}})</div>
+    {{else if .Vertical}}
+    <div class="p-5 space-y-4">
+        {{range $i, $row := .Rows}}
+        <div>
+            <div class="text-xs text-gray-400 font-mono">*************************** {{$.RowNumber $i}}. row ***************************</div>
+            <dl class="grid grid-cols-[max-content_1fr] gap-x-4 font-mono text-sm">
+                {{range $j, $cell := $row}}<dt class="text-right text-gray-500">{{index $.Columns $j}}:</dt><dd class="break-all{{if $cell.Null}} text-gray-400 italic{{end}}">{{$cell.Text}}</dd>{{end}}
+            </dl>
+        </div>
+        {{end}}
+    </div>
+    {{else}}
+    <div class="relative overflow-x-auto">
+        <table class="glass-table font-mono text-sm">
+            <thead><tr>{{range .Columns}}<th>{{.}}</th>{{end}}</tr></thead>
+            <tbody>
+                {{range .Rows}}<tr>{{range .}}<td class="whitespace-pre-wrap break-all{{if .Null}} text-gray-400 italic{{end}}">{{.Text}}</td>{{end}}</tr>{{end}}
+            </tbody>
+        </table>
+    </div>
+    {{end}}
+    {{if and (not .Error) .Rows}}
+    <div class="px-5 py-3 border-t border-gray-200/30 text-xs text-gray-500">{{len .Rows}} {{if eq (len .Rows) 1}}row{{else}}rows{{end}} in set ({{.Took}}){{if .More}}. The query returned more rows, and the page shows the first {{len .Rows}}.{{end}}</div>
+    {{end}}
+</div>
+{{end}}

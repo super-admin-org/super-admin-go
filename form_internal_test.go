@@ -39,6 +39,22 @@ type book struct {
 	Fans    []writer `model:"belongs_to_many"`
 	Living  []writer `model:"belongs_to_many,scope=Alive"`
 	Sellers []writer `model:"has_many"`
+	Lines   []line   `model:"has_many"`
+	Specs   db.JSON[[]spec]
+	Info    db.JSON[spec]
+}
+
+// line is a row of book.Lines.
+type line struct {
+	ID     int64
+	BookID int64
+	Note   string
+}
+
+// spec is a row of book.Specs, and book.Info.
+type spec struct {
+	Name string
+	Size int64
 }
 
 func TestFormMistakesStopTheApplication(t *testing.T) {
@@ -69,6 +85,53 @@ func TestFormMistakesStopTheApplication(t *testing.T) {
 		`"living" needs Options`:            func(f *Form[book]) { f.BelongsToMany("Living", "Name") },
 		`no field "Nothing"`:                func(f *Form[book]) { f.Display("Nothing") },
 		"the model has no field \"Extras\"": func(f *Form[book]) { f.Checkbox("Extras") },
+		"so it has no Buttons":              func(f *Form[book]) { f.Text("Title").Buttons() },
+		"so it has no Range":                func(f *Form[book]) { f.Text("Title").Range(1, 2) },
+		"minimum is above its maximum":      func(f *Form[book]) { f.Slider("Pages").Range(9, 1) },
+		"needs a Step above 0":              func(f *Form[book]) { f.Number("Pages").Step(0) },
+		"can't Prepend a text":              func(f *Form[book]) { f.Textarea("Title").Prepend("x") },
+		"it can't be Collapsed":             func(f *Form[book]) { f.Text("Title").Collapsed() },
+		`fieldset "Empty" has no fields`:    func(f *Form[book]) { f.Fieldset("Empty", func(*Form[book]) {}) },
+		"which the input keyvalue can't":    func(f *Form[book]) { f.KeyValue("Tags") },
+		"which the input tags can't":        func(f *Form[book]) { f.Tags("Settings") },
+		"holds decimals":                    func(f *Form[book]) { f.Year("Price") },
+		`refers to the column "book_id"`:    func(f *Form[book]) { HasMany(f, "Sellers", func(f *Form[writer]) { f.Text("Name") }) },
+		"needs a has_many":                  func(f *Form[book]) { HasMany(f, "Writer", func(f *Form[writer]) { f.Text("Name") }) },
+		"and its form is for admin.writer":  func(f *Form[book]) { HasMany(f, "Lines", func(f *Form[writer]) { f.Text("Name") }) },
+		"can't hold the input radio":        func(f *Form[book]) { HasMany(f, "Lines", func(f *Form[line]) { f.Radio("Note").Options(choice) }) },
+		"is its foreign key":                func(f *Form[book]) { HasMany(f, "Lines", func(f *Form[line]) { f.Number("BookID") }) },
+		`HasMany("Lines") has no fields`:    func(f *Form[book]) { HasMany(f, "Lines", func(*Form[line]) {}) },
+		"needs a field of the type":         func(f *Form[book]) { Rows(f, "Info", func(f *Form[spec]) { f.Text("Name") }) },
+		"can't hold the input fieldset": func(f *Form[book]) {
+			Embeds(f, "Info", func(f *Form[spec]) { f.Fieldset("Set", func(f *Form[spec]) { f.Text("Name") }) })
+		},
+		"takes no Default": func(f *Form[book]) {
+			HasMany(f, "Lines", func(f *Form[line]) { f.Text("Note") }).Default("x")
+		},
+		"can't be Readonly, disabled": func(f *Form[book]) {
+			Rows(f, "Specs", func(f *Form[spec]) { f.Text("Name").Readonly() })
+		},
+		`"specs" has no value`: func(f *Form[book]) {
+			Rows(f, "Specs", func(f *Form[spec]) { f.Text("Name") }).When("x", func(f *Form[book]) { f.Text("Title") })
+		},
+		"a Row has 1 fields": func(f *Form[book]) { f.Row(func(f *Form[book]) { f.Text("Title") }) },
+		"a Row has 5 fields": func(f *Form[book]) {
+			f.Row(func(f *Form[book]) {
+				f.Text("Title")
+				f.Number("Pages")
+				f.Decimal("Price")
+				f.Date("Printed")
+				f.Switch("Public")
+			})
+		},
+		`the tab "Empty" has no fields`: func(f *Form[book]) { f.Tab("Empty", func(*Form[book]) {}) },
+		"can't be Readonly":             func(f *Form[book]) { f.Fieldset("Set", func(f *Form[book]) { f.Text("Title") }).Readonly() },
+		"can't be Disable":              func(f *Form[book]) { f.Display("Title").Disable() },
+		"has no value, so it can't have": func(f *Form[book]) {
+			f.Fieldset("Set", func(f *Form[book]) { f.Text("Title") }).When("x", func(f *Form[book]) { f.Number("Pages") })
+		},
+		"so its When can't change":  func(f *Form[book]) { f.Switch("Public").Readonly().When(true, func(f *Form[book]) { f.Text("Title") }) },
+		`the when "" has no fields`: func(f *Form[book]) { f.Switch("Public").When(true, func(*Form[book]) {}) },
 	} {
 		err := NewResource[book]("books", "Books").Form(build).check(Config{})
 		if err == nil || !strings.Contains(err.Error(), want) {
@@ -97,10 +160,10 @@ func TestDefaultPagesLeaveOutSecrets(t *testing.T) {
 	for _, ff := range res.form.fields {
 		inputs = append(inputs, ff.field.Name+":"+ff.input)
 	}
-	if got := strings.Join(columns, " "); got != "ID Title Pages Price Printed Public Tags Cover WriterID EditorKey" {
+	if got := strings.Join(columns, " "); got != "ID Title Pages Price Printed Public Tags Settings Cover WriterID EditorKey" {
 		t.Errorf("columns = %s", got)
 	}
-	if got := strings.Join(inputs, " "); got != "Title:text Password:password Pages:number Price:number Printed:date Public:checkbox Cover:text WriterID:number EditorKey:number" {
+	if got := strings.Join(inputs, " "); got != "Title:text Password:password Pages:number Price:number Printed:date Public:checkbox Settings:keyvalue Cover:text WriterID:number EditorKey:number" {
 		t.Errorf("inputs = %s", got)
 	}
 }

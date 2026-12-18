@@ -24,6 +24,27 @@
                 {{end}}
                 {{block "content" .}}{{end}}
             </main>
+            {{with session "toast"}}{{if session "toast_alert"}}
+            <div id="toast-alert" class="glass-modal" role="alertdialog" aria-modal="true" aria-labelledby="toast-alert-text" data-toast-alert>
+                <div class="glass-modal-dialog">
+                    <div class="glass-modal-content">
+                        <div class="flex items-start gap-3 px-5 py-5">
+                            <i class="icon-check-circle mt-0.5 text-xl text-emerald-500" aria-hidden="true"></i>
+                            <p id="toast-alert-text" class="flex-1 text-sm text-gray-700 whitespace-pre-line">{{.}}</p>
+                        </div>
+                        <div class="flex justify-end border-t border-gray-200/60 px-5 py-3">
+                            <button type="button" class="glass-btn glass-btn-primary text-sm" data-sa-dismiss="modal">OK</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {{else}}
+            <div class="glass-toast" role="status" data-toast>
+                <i class="icon-check-circle text-emerald-500" aria-hidden="true"></i>
+                <span class="flex-1 whitespace-pre-line">{{.}}</span>
+                <button type="button" class="text-gray-400 hover:text-gray-600" data-toast-close aria-label="Close"><i class="icon-times"></i></button>
+            </div>
+            {{end}}{{end}}
 
             <footer class="px-6 py-3 text-xs text-gray-500">
                 Super Admin for Laravel Go v{{adminVersion}}

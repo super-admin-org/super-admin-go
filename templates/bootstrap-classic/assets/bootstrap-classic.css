@@ -1,0 +1,733 @@
+/*
+ * Bootstrap Classic: the look of the PHP package's bootstrap-classic
+ * template, over the panel's own pages. It loads after super-admin.css and
+ * restyles its shared classes (glass-*, dd-*, dropdown-*), so every page,
+ * extension and script works as in Tailwind Light.
+ */
+
+:root {
+  --bc-primary: #3a96ff;
+  --bc-primary-dark: #1f7ee6;
+  --bc-primary-soft: #e8f3ff;
+  --bc-success: #00a65a;
+  --bc-danger: #dc3545;
+  --bc-warning: #f39c12;
+  --bc-info: #3fb7ff;
+  --bc-text: #4d4d4d;
+  --bc-muted: #6c757d;
+  --bc-border: #dee2e6;
+  --bc-field-border: #ccc;
+  --bc-main-bg: #ecf0f5;
+  --bc-menu-bg: #263544;
+  --bc-menu-active-bg: #212d3a;
+  --bc-menu-darker-bg: #1c2631;
+  --bc-menu-text: #a7a7be;
+  --bc-radius: 0.25rem;
+
+  /* The shared tokens, for extension styles. */
+  --sa-primary: var(--bc-primary);
+  --sa-sidebar-bg: var(--bc-menu-bg);
+  --sa-surface-bg: #fff;
+  --sa-blur: 0;
+  --sa-radius: var(--bc-radius);
+  --sa-radius-sm: var(--bc-radius);
+  --sa-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --sa-success: var(--bc-success);
+  --sa-danger: var(--bc-danger);
+  --sa-warning: var(--bc-warning);
+  --sa-info: var(--bc-info);
+  --sa-text: var(--bc-text);
+  --sa-heading: #333;
+  --sa-muted: var(--bc-muted);
+  --sa-border: var(--bc-border);
+  --sa-border-soft: rgba(0, 0, 0, 0.06);
+  --sa-surface: #fff;
+  --sa-surface-strong: #fff;
+  --sa-surface-muted: #f8f9fa;
+  --sa-code-bg: #f8f9fa;
+  --sa-code-color: #d63384;
+}
+
+/* No frosted glass anywhere. */
+*,
+*::before,
+*::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+body {
+  font-family: "Open Sans", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
+  color: var(--bc-text);
+}
+
+.glass-bg {
+  background: var(--bc-main-bg);
+}
+
+a {
+  color: inherit;
+}
+
+/* --- Sidebar --- */
+
+.glass-sidebar {
+  background: var(--bc-menu-bg);
+  border-right: 0;
+  box-shadow: 1px 0 4px rgba(0, 0, 0, 0.12);
+}
+
+#sidebar > div:first-child {
+  background: var(--bc-menu-active-bg);
+  border-bottom: 0;
+}
+
+#sidebar > div:first-child .shadow-glow {
+  background: var(--bc-primary);
+  border-radius: var(--bc-radius);
+  box-shadow: none;
+}
+
+#sidebar .sidebar-title {
+  color: #fff;
+  font-weight: 600;
+}
+
+#sidebar > div:nth-child(2) {
+  border-bottom-color: rgba(255, 255, 255, 0.05);
+}
+
+#sidebar > div:last-child {
+  border-top-color: rgba(255, 255, 255, 0.05);
+  color: var(--bc-menu-text);
+}
+
+#sidebar nav {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.glass-menu-item {
+  margin: 0;
+  border-radius: 0;
+  border-left: 3px solid transparent;
+  padding: 0.6rem 1rem 0.6rem calc(1rem - 3px);
+  color: var(--bc-menu-text);
+  font-size: 14px;
+}
+
+.glass-menu-item:hover {
+  background: var(--bc-menu-active-bg);
+  color: #fff;
+}
+
+.glass-menu-item-active,
+.glass-menu-item-active:hover {
+  background: var(--bc-menu-darker-bg);
+  border-left-color: var(--bc-primary);
+  color: #fff;
+  font-weight: 600;
+}
+
+#sidebar #menu ul {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0;
+  background: var(--bc-menu-darker-bg);
+}
+
+#sidebar #menu ul .glass-menu-item {
+  padding-left: 2.25rem;
+}
+
+.glass-menu-header {
+  color: #6f7d8c;
+}
+
+/* --- Top bar --- */
+
+.glass-header {
+  background: #fff;
+  border-bottom: 0;
+  box-shadow: 0 0 0.5rem rgba(0, 0, 0, 0.1);
+}
+
+.dropdown-menu {
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: var(--bc-radius);
+  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+}
+
+.dropdown-item:hover,
+.dropdown-item:focus {
+  background: #f8f8f8;
+  color: #16181b;
+}
+
+/* --- Cards, panels, boxes --- */
+
+.glass-card,
+.glass-panel,
+.glass-panel-solid,
+.glass-info-box {
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: var(--bc-radius);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.glass-card:hover {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.glass-info-box-icon {
+  border-radius: var(--bc-radius);
+  box-shadow: none;
+}
+
+/* --- Buttons --- */
+
+.glass-btn {
+  height: 2.25rem;
+  border-radius: var(--bc-radius);
+  border: 1px solid transparent;
+  box-shadow: none;
+  font-weight: 400;
+  font-size: 14px;
+}
+
+.glass-btn-sm,
+.glass-btn-xs {
+  font-size: 12px;
+}
+
+.glass-btn-sm {
+  height: 1.9rem;
+}
+
+.glass-btn-xs {
+  height: 1.6rem;
+}
+
+.glass-btn-primary,
+.glass-btn-danger,
+.glass-btn-success,
+.glass-btn-warning {
+  background-image: none;
+  color: #fff;
+}
+
+.glass-btn-primary {
+  background-color: var(--bc-primary);
+  border-color: var(--bc-primary);
+}
+
+.glass-btn-primary:hover {
+  background-color: var(--bc-primary-dark);
+  border-color: var(--bc-primary-dark);
+  box-shadow: none;
+}
+
+.glass-btn-danger {
+  background-color: var(--bc-danger);
+  border-color: var(--bc-danger);
+}
+
+.glass-btn-danger:hover {
+  background-color: #bb2d3b;
+  border-color: #b02a37;
+  box-shadow: none;
+}
+
+.glass-btn-success {
+  background-color: var(--bc-success);
+  border-color: var(--bc-success);
+}
+
+.glass-btn-success:hover {
+  background-color: #008d4c;
+  border-color: #008d4c;
+  box-shadow: none;
+}
+
+.glass-btn-warning {
+  background-color: var(--bc-warning);
+  border-color: var(--bc-warning);
+}
+
+.glass-btn-warning:hover {
+  background-color: #e08e0b;
+  border-color: #e08e0b;
+  box-shadow: none;
+}
+
+.glass-btn-secondary,
+.glass-btn-icon {
+  background: #fff;
+  border-color: var(--bc-field-border);
+  color: var(--bc-text);
+}
+
+.glass-btn-secondary:hover,
+.glass-btn-icon:hover {
+  background: #f4f4f4;
+  border-color: #adadad;
+  color: #333;
+}
+
+.glass-btn:focus,
+.glass-btn:focus-visible {
+  box-shadow: 0 0 0 0.2rem rgba(58, 150, 255, 0.25);
+  --tw-ring-shadow: 0 0 #0000;
+}
+
+.__actions__div {
+  border-radius: var(--bc-radius);
+  box-shadow: none;
+}
+
+.__actions__div a {
+  border-radius: 0.2rem;
+}
+
+/* --- Inputs --- */
+
+.glass-input,
+.glass-select,
+.glass-textarea {
+  background-color: #fff;
+  border: 1px solid var(--bc-field-border);
+  border-radius: var(--bc-radius);
+  color: #333;
+  min-height: 2.25rem;
+  font-size: 14px;
+}
+
+.glass-select {
+  height: 2.25rem;
+}
+
+.glass-input:focus,
+.glass-select:focus,
+.glass-textarea:focus {
+  background-color: #fff;
+  border-color: #9ccbff;
+  box-shadow: 0 0 0 0.2rem rgba(58, 150, 255, 0.25);
+}
+
+/* --- Tables --- */
+
+.glass-table {
+  color: #515151;
+}
+
+.glass-table thead {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 13px;
+  color: #333;
+  border-bottom: 2px solid var(--bc-border);
+}
+
+.glass-table thead th {
+  background: #fff;
+  font-weight: 600;
+}
+
+.glass-table tbody tr {
+  --sa-row-bg: #fff;
+  border-bottom-color: rgb(241, 241, 241);
+}
+
+.glass-table tbody tr:nth-child(odd) {
+  --sa-row-bg: #fbfbfb;
+}
+
+.glass-table tbody tr:hover {
+  --sa-row-bg: #f3f6fa;
+}
+
+/* --- Alerts and badges --- */
+
+.glass-alert,
+.glass-alert-success,
+.glass-alert-danger,
+.glass-alert-warning,
+.glass-alert-info {
+  border-radius: var(--bc-radius);
+}
+
+.glass-alert-success {
+  background: #d1e7dd;
+  border-color: #badbcc;
+  color: #0f5132;
+}
+
+.glass-alert-danger {
+  background: #f8d7da;
+  border-color: #f5c2c7;
+  color: #842029;
+}
+
+.glass-alert-warning {
+  background: #fff3cd;
+  border-color: #ffecb5;
+  color: #664d03;
+}
+
+.glass-alert-info {
+  background: #cff4fc;
+  border-color: #b6effb;
+  color: #055160;
+}
+
+.glass-badge {
+  border-radius: var(--bc-radius);
+  font-weight: 600;
+}
+
+.glass-badge-primary {
+  background: var(--bc-primary);
+  color: #fff;
+}
+
+.glass-badge-success {
+  background: var(--bc-success);
+  color: #fff;
+}
+
+.glass-badge-danger {
+  background: var(--bc-danger);
+  color: #fff;
+}
+
+.glass-badge-warning {
+  background: #ffc107;
+  color: #212529;
+}
+
+.glass-badge-info {
+  background: var(--bc-info);
+  color: #fff;
+}
+
+/* --- Tabs and pages --- */
+
+.glass-tabs {
+  border-bottom: 1px solid var(--bc-border);
+  gap: 0;
+}
+
+.glass-tab {
+  border: 1px solid transparent;
+  border-radius: var(--bc-radius) var(--bc-radius) 0 0;
+  color: var(--bc-primary);
+  font-weight: 400;
+}
+
+.glass-tab:hover {
+  background: transparent;
+  border-color: #e9ecef #e9ecef var(--bc-border);
+  color: var(--bc-primary-dark);
+}
+
+.glass-tab-active,
+.glass-tab-active:hover {
+  background: #fff;
+  border-color: var(--bc-border) var(--bc-border) #fff;
+  color: #495057;
+}
+
+.glass-pagination {
+  gap: 0;
+}
+
+.glass-page-link {
+  border: 1px solid var(--bc-border);
+  border-radius: 0;
+  margin-left: -1px;
+  background: #fff;
+  color: var(--bc-primary);
+}
+
+.glass-page-item:first-child .glass-page-link {
+  border-radius: var(--bc-radius) 0 0 var(--bc-radius);
+}
+
+.glass-page-item:last-child .glass-page-link {
+  border-radius: 0 var(--bc-radius) var(--bc-radius) 0;
+}
+
+.glass-page-link:hover {
+  background: #e9ecef;
+  color: var(--bc-primary-dark);
+}
+
+.glass-page-link-active,
+.glass-page-link-active:hover {
+  background: var(--bc-primary);
+  border-color: var(--bc-primary);
+  color: #fff;
+  box-shadow: none;
+}
+
+/* --- Dialogs and notes --- */
+
+.glass-modal-backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.glass-modal-content {
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 0.3rem;
+  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+}
+
+.glass-toast {
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-left: 4px solid var(--bc-success);
+  border-radius: var(--bc-radius);
+}
+
+/* --- Trees --- */
+
+.dd-handle {
+  border-radius: var(--bc-radius);
+  background: #fff;
+  border-color: var(--bc-border);
+}
+
+/* --- Tailwind Light's blue, in Bootstrap's --- */
+
+.text-primary-500,
+.text-primary-600,
+.hover\:text-primary-600:hover {
+  color: var(--bc-primary);
+}
+
+.text-primary-700 {
+  color: var(--bc-primary-dark);
+}
+
+.bg-primary-500 {
+  background-color: var(--bc-primary);
+}
+
+.bg-primary-50,
+.bg-primary-500\/10 {
+  background-color: var(--bc-primary-soft);
+}
+
+.ring-primary-500,
+.ring-primary-500\/70,
+.focus\:ring-primary-400:focus {
+  --tw-ring-color: rgba(58, 150, 255, 0.6);
+}
+
+.accent-primary-600,
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--bc-primary);
+}
+
+/* The forms plugin fills a checked box with its text color. */
+input:where([type="checkbox"], [type="radio"]) {
+  color: var(--bc-primary);
+}
+
+input:where([type="checkbox"], [type="radio"]):focus {
+  --tw-ring-color: rgba(58, 150, 255, 0.5);
+}
+
+/* Radio and checkbox groups drawn as buttons or cards. */
+.choice-buttons {
+  border-radius: var(--bc-radius);
+  border-color: #ced4da;
+  background: #fff;
+}
+
+.choice-buttons > label + label {
+  border-color: #ced4da;
+}
+
+.choice-buttons span {
+  color: #495057;
+}
+
+.choice-buttons input:checked + span {
+  background-color: var(--bc-primary);
+  color: #fff;
+}
+
+.choice-cards span {
+  border-radius: var(--bc-radius);
+  background: #fff;
+}
+
+.choice-cards input:checked + span {
+  border-color: var(--bc-primary);
+  background-color: var(--bc-primary-soft);
+  color: var(--bc-primary-dark);
+  --tw-ring-color: var(--bc-primary);
+}
+
+.tag-chip {
+  border-radius: var(--bc-radius);
+  background-color: var(--bc-primary-soft);
+  color: var(--bc-primary-dark);
+}
+
+.file\:bg-primary-50::file-selector-button {
+  background-color: var(--bc-primary-soft);
+}
+
+.file\:text-primary-700::file-selector-button {
+  color: var(--bc-primary-dark);
+}
+
+/* --- Login and two-factor pages --- */
+
+.bc-auth {
+  min-height: 100vh;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f8f9fa;
+  padding: 1.5rem;
+}
+
+.bc-auth-box {
+  width: 100%;
+  max-width: 400px;
+}
+
+.bc-auth-title {
+  margin: 0 0 1rem;
+  text-align: center;
+  font-size: 1.75rem;
+  font-weight: 600;
+  color: #212529;
+}
+
+.bc-auth-card {
+  background: #fff;
+  border-radius: 0.5rem;
+  box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+  padding: 1.5rem;
+}
+
+.bc-auth-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #333;
+}
+
+.bc-auth-lead {
+  margin: 0 0 1rem;
+  color: var(--bc-muted);
+}
+
+.bc-auth-field {
+  margin-bottom: 1rem;
+}
+
+.bc-auth-field label {
+  display: block;
+  margin-bottom: 0.4rem;
+}
+
+.bc-auth-error {
+  margin-bottom: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #f5c2c7;
+}
+
+.bc-input-group {
+  display: flex;
+}
+
+.bc-input-group-text {
+  display: flex;
+  align-items: center;
+  padding: 0 0.75rem;
+  background: #e9ecef;
+  border: 1px solid var(--bc-field-border);
+  border-right: 0;
+  border-radius: var(--bc-radius) 0 0 var(--bc-radius);
+  color: #495057;
+}
+
+.bc-input-group .glass-input {
+  border-radius: 0 var(--bc-radius) var(--bc-radius) 0;
+}
+
+.bc-auth-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.bc-auth-check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+
+.bc-auth-check input {
+  accent-color: var(--bc-primary);
+}
+
+.bc-auth-code {
+  text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.5rem;
+  letter-spacing: 0.4em;
+}
+
+.bc-auth-wide {
+  width: 100%;
+}
+
+.bc-auth-recovery {
+  margin-top: 1.25rem;
+}
+
+.bc-auth-recovery summary {
+  cursor: pointer;
+  color: var(--bc-primary);
+}
+
+.bc-auth-recovery form {
+  margin-top: 0.75rem;
+}
+
+.bc-auth-field-input {
+  margin-bottom: 0.75rem;
+}
+
+.bc-auth-back {
+  margin: 1.25rem 0 0;
+  text-align: center;
+}
+
+.bc-auth-back a {
+  color: var(--bc-primary);
+}
+
+.bc-auth-footer {
+  margin-top: 1rem;
+  text-align: center;
+  font-size: 12px;
+  color: var(--bc-muted);
+}

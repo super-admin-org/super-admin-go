@@ -1,0 +1,5 @@
+{{/* A Callout. Receives Title, Text, Class. */ -}}
+<div class="callout {{.Class}}">
+    {{with .Title}}<div class="font-semibold">{{.}}</div>{{end}}
+    {{with .Text}}<div class="text-sm whitespace-pre-line">{{.}}</div>{{end}}
+</div>

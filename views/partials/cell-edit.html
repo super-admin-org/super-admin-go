@@ -1,0 +1,44 @@
+{{/* A cell that the admin can change in the list. Receives an admin.gridEdit: Kind, Name, Cell, Route, ID, Type, Value, Options (Value, Label, Selected), Switches (Name, Label, On), Shown. Without the update permission it shows the cell alone. */ -}}
+{{$url := route .Route "id" .ID -}}
+{{if adminCan "PUT" $url -}}
+<div class="cell-inline" data-inline="{{.Name}}" data-inline-cell="{{.Cell}}" data-inline-url="{{$url}}">
+{{- if eq .Kind "switch" "switches"}}
+    <div class="flex flex-col gap-1">
+        {{- range .Switches}}
+        <label class="form-switch inline-flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" role="switch" name="{{.Name}}" value="1" data-off="0" data-inline-switch class="form-check-input"{{if .On}} checked{{end}}{{if eq $.Kind "switch"}} aria-label="{{.Label}}"{{end}}>{{if eq $.Kind "switches"}} {{.Label}}{{end}}</label>
+        {{- end}}
+    </div>
+{{- else if eq .Kind "order"}}
+    <div class="inline-flex items-center gap-1">
+        {{- template "admin::partials.cell" .Shown -}}
+        <button type="button" class="cell-inline-open" data-inline-move="up" title="Move up"><i class="icon-arrow-up" aria-hidden="true"></i><span class="sr-only">Move up</span></button>
+        <button type="button" class="cell-inline-open" data-inline-move="down" title="Move down"><i class="icon-arrow-down" aria-hidden="true"></i><span class="sr-only">Move down</span></button>
+    </div>
+{{- else if eq .Kind "select"}}
+    <select name="{{.Name}}" data-inline-select data-value="{{.Value}}" aria-label="Change the value" class="glass-select text-sm py-1">
+        {{- range .Options}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end -}}
+    </select>
+{{- else}}
+    <div class="inline-flex items-center gap-1" data-inline-shown>
+        {{- if .Shown.Blank}}<span class="text-gray-400">Empty</span>{{else}}{{template "admin::partials.cell" .Shown}}{{end -}}
+        <button type="button" class="cell-inline-open" data-inline-open title="Change"><i class="icon-edit" aria-hidden="true"></i><span class="sr-only">Change</span></button>
+    </div>
+    <form data-inline-form hidden class="flex items-start gap-1"{{if eq .Kind "checkbox"}} data-inline-list{{end}}>
+        {{- if eq .Kind "textarea"}}
+        <textarea name="{{.Name}}" rows="3" aria-label="New value" class="glass-input text-sm">{{.Value}}</textarea>
+        {{- else if eq .Kind "radio"}}
+        <div class="flex flex-col gap-1" role="radiogroup" aria-label="New value">{{range .Options}}<label class="inline-flex items-center gap-2 text-sm text-gray-700"><input type="radio" name="{{$.Name}}" value="{{.Value}}"{{if .Selected}} checked{{end}}> {{.Label}}</label>{{end}}</div>
+        {{- else if eq .Kind "checkbox"}}
+        <div class="flex flex-col gap-1" role="group" aria-label="New values">{{range .Options}}<label class="inline-flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" name="{{$.Name}}[]" value="{{.Value}}"{{if .Selected}} checked{{end}} class="rounded"> {{.Label}}</label>{{end}}</div>
+        {{- else}}
+        <input type="{{.Type}}" name="{{.Name}}" value="{{.Value}}" aria-label="New value" class="glass-input text-sm py-1"{{if eq .Type "number"}} step="any"{{end}}>
+        {{- end}}
+        <button type="submit" class="glass-btn glass-btn-primary glass-btn-xs" title="Save"><i class="icon-check"></i><span class="sr-only">Save</span></button>
+        <button type="button" class="glass-btn glass-btn-secondary glass-btn-xs" data-inline-cancel title="Cancel"><i class="icon-times"></i><span class="sr-only">Cancel</span></button>
+    </form>
+{{- end}}
+    <p class="mt-1 text-xs text-red-600" role="alert" data-inline-error hidden></p>
+</div>
+{{- else -}}
+{{template "admin::partials.cell" .Shown}}
+{{- end}}

@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"html/template"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"runtime"
@@ -30,8 +31,43 @@ func (a *Admin) viewFuncs(ctx context.Context) template.FuncMap {
 			return append(a.extensionAssets(ctx, func(e *Registrar) []string { return e.scripts }),
 				a.template(ctx).assetURLs(ctx, func(t *panelTemplate) []string { return t.JS })...)
 		},
-		"adminCan": func(method, link string) bool { return a.mayFollow(CurrentUser(ctx), method, link) },
+		"adminCan":    func(method, link string) bool { return a.mayFollow(CurrentUser(ctx), method, link) },
+		"adminNavbar": func() shownNavbar { return a.shownNavbar(ctx) },
 	}
+}
+
+// shownNavbar is the top bar's widgets, rendered.
+type shownNavbar struct{ Left, Right template.HTML }
+
+// shownNavbar renders the widgets of the top bar. A widget that fails is left
+// out, and logged, so that every page still opens.
+func (a *Admin) shownNavbar(ctx context.Context) shownNavbar {
+	if a.navbar == nil || CurrentUser(ctx) == nil {
+		return shownNavbar{}
+	}
+	bar, err := a.navbar(ctx)
+	if err != nil {
+		slog.ErrorContext(ctx, "super admin: the top bar failed", "error", err)
+
+		return shownNavbar{}
+	}
+	var shown shownNavbar
+	for _, side := range []struct {
+		widgets []Widget
+		html    *template.HTML
+	}{{bar.Left, &shown.Left}, {bar.Right, &shown.Right}} {
+		for _, w := range side.widgets {
+			html, err := renderWidget(ctx, w)
+			if err != nil {
+				slog.ErrorContext(ctx, "super admin: a widget of the top bar failed", "error", err)
+
+				continue
+			}
+			*side.html += html
+		}
+	}
+
+	return shown
 }
 
 // initial returns the first letter of the admin's name, for an account without

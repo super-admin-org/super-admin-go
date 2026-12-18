@@ -5,7 +5,14 @@
     {{csrfField}}
     {{methodField "DELETE"}}
     <span class="text-xs text-gray-500"><span data-grid-count>0</span> selected</span>
-    <a href="{{.Tools.ExportSelectedURL}}" class="glass-btn glass-btn-secondary glass-btn-sm" data-grid-export><i class="icon-download"></i> Export</a>
+    {{range .Actions}}{{if eq .Kind "batch"}}{{if adminCan "POST" (route .Route "action" .Key)}}
+    <button type="button" class="glass-btn glass-btn-{{if .Danger}}danger{{else}}secondary{{end}} glass-btn-sm" data-grid-action-run="{{.Key}}"><i class="{{or .Icon "icon-bolt"}}"></i> {{.Title}}</button>
+    {{end}}{{end}}{{end}}
+    {{if .BatchEdit}}{{$edit := route (print "admin." .Slug ".edit") "id" "0"}}{{if adminCan "GET" $edit}}
+    <button type="button" class="glass-btn glass-btn-secondary glass-btn-sm" data-grid-batch-edit="{{$edit}}"><i class="icon-edit"></i> Edit</button>
+    {{end}}{{end}}
+    <a href="{{.Tools.ExportSelectedURL}}" class="glass-btn glass-btn-secondary glass-btn-sm" data-grid-export><i class="icon-download"></i> CSV</a>
+    <a href="{{.Tools.ExcelSelectedURL}}" class="glass-btn glass-btn-secondary glass-btn-sm" data-grid-export><i class="icon-file-excel"></i> Excel</a>
     {{if adminCan "DELETE" $selected}}
     <button type="submit" class="glass-btn glass-btn-danger glass-btn-sm"><i class="icon-trash"></i> Delete</button>
     {{end}}
@@ -16,19 +23,31 @@
     {{with .Tools.Sort}}<input type="hidden" name="_sort" value="{{.}}">{{end}}
     {{with .Tools.Scope}}<input type="hidden" name="_scope" value="{{.}}">{{end}}
     {{if .Tools.Searchable}}
-    <input type="search" name="_search" value="{{.Tools.Search}}" placeholder="Search" aria-label="Search" class="glass-input text-sm" style="width: 12rem">
+    <input type="search" name="_search" data-grid-search value="{{.Tools.Search}}" placeholder="Search" aria-label="Search" class="glass-input text-sm" style="width: 12rem">
     <button type="submit" class="glass-btn glass-btn-secondary text-sm rounded-l-none border-l-0" aria-label="Search"><i class="icon-search"></i></button>
     {{end}}
 </form>
 
-{{if .Tools.Filters}}
+{{if .Tools.ShowFilters}}
 <button type="button" class="glass-btn glass-btn-secondary text-sm" data-sa-toggle="collapse" data-sa-target="#grid-filter" aria-expanded="{{.Tools.Filtered}}"><i class="icon-filter"></i> Filter</button>
+{{end}}
+
+{{with .Tools.Columns}}
+<div class="dropdown">
+    <button type="button" class="glass-btn glass-btn-secondary text-sm" data-sa-toggle="dropdown" aria-expanded="false" title="Columns"><i class="icon-columns"></i><span class="sr-only">Columns</span></button>
+    <div class="dropdown-menu dropdown-menu-end hidden p-3 space-y-1" data-grid-columns>
+        {{range .}}<label class="flex items-center gap-2 whitespace-nowrap text-sm text-gray-700"><input type="checkbox" name="_columns[]" value="{{.Name}}" form="grid-form"{{if .Shown}} checked{{end}} class="rounded"> {{.Label}}</label>{{end}}
+        <button type="submit" form="grid-form" class="glass-btn glass-btn-primary glass-btn-sm mt-2 w-full">Show</button>
+    </div>
+</div>
 {{end}}
 
 <div class="dropdown">
     <button type="button" class="glass-btn glass-btn-secondary text-sm" data-sa-toggle="dropdown" aria-expanded="false"><i class="icon-download"></i> Export</button>
     <div class="dropdown-menu dropdown-menu-end hidden">
-        <a href="{{.Tools.ExportAllURL}}" class="dropdown-item">All</a>
-        <a href="{{.Tools.ExportPageURL}}" class="dropdown-item">This page</a>
+        <a href="{{.Tools.ExportAllURL}}" class="dropdown-item">All, as CSV</a>
+        <a href="{{.Tools.ExportPageURL}}" class="dropdown-item">This page, as CSV</a>
+        <a href="{{.Tools.ExcelAllURL}}" class="dropdown-item">All, as Excel</a>
+        <a href="{{.Tools.ExcelPageURL}}" class="dropdown-item">This page, as Excel</a>
     </div>
 </div>

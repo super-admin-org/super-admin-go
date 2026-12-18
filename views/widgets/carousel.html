@@ -1,0 +1,21 @@
+{{/* A Carousel. Receives ID, Title, Slides (Image, Caption, Label), Height. */ -}}
+<section class="glass-card widget-carousel" id="{{.ID}}" data-widget-carousel aria-roledescription="carousel"{{with .Title}} aria-label="{{.}}"{{end}}>
+    {{with .Title}}<h3 class="px-5 py-3 text-sm font-semibold text-gray-700 border-b border-gray-200/30">{{.}}</h3>{{end}}
+    {{if .Slides}}
+    <div class="relative p-4">
+        {{range $i, $slide := .Slides}}
+        <figure class="widget-carousel-slide" data-carousel-slide{{if $i}} hidden{{end}} aria-roledescription="slide" aria-label="{{$slide.Label}}">
+            <img src="{{$slide.Image}}" alt="{{$slide.Caption}}" loading="lazy" class="mx-auto w-auto max-w-full rounded-lg object-contain" style="height: {{$.Height}}px">
+            {{with $slide.Caption}}<figcaption class="mt-2 text-center text-sm text-gray-600">{{.}}</figcaption>{{end}}
+        </figure>
+        {{end}}
+        {{if gt (len .Slides) 1}}
+        <div class="mt-3 flex items-center justify-center gap-3">
+            <button type="button" class="glass-btn glass-btn-secondary glass-btn-sm" data-carousel-move="-1" aria-controls="{{.ID}}" aria-label="Previous picture"><i class="icon-chevron-left"></i></button>
+            <span class="text-xs tabular-nums text-gray-500" data-carousel-at aria-live="polite">1 / {{len .Slides}}</span>
+            <button type="button" class="glass-btn glass-btn-secondary glass-btn-sm" data-carousel-move="1" aria-controls="{{.ID}}" aria-label="Next picture"><i class="icon-chevron-right"></i></button>
+        </div>
+        {{end}}
+    </div>
+    {{else}}<p class="px-5 py-4 text-sm text-gray-400">No pictures yet.</p>{{end}}
+</section>

@@ -1,0 +1,41 @@
+{{/* The list page of a resource with a Tree. Receives an admin.treePage: Title, Slug, Branches (ID, Title, Children), Create, Save, Refresh, Editable. */}}
+{{template "admin::layout" .}}
+
+{{define "title"}}{{.Title}} | {{adminTitle}}{{end}}
+
+{{define "content"}}
+{{$index := route (print "admin." .Slug ".index")}}
+{{$movable := and .Save (adminCan "PUT" $index)}}
+{{with error "_order"}}<div class="glass-alert-danger mb-4" role="alert">{{.}}</div>{{end}}
+{{with error "ids"}}<div class="glass-alert-danger mb-4" role="alert">{{.}}</div>{{end}}
+
+<div class="glass-card min-w-0" data-menu-tree data-tree-text-ids>
+    <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-b border-gray-200/30">
+        <h3 class="text-sm font-semibold text-gray-700">{{.Title}}</h3>
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" class="glass-btn glass-btn-secondary text-sm" data-menu-expand><i class="icon-plus-square"></i> Expand</button>
+            <button type="button" class="glass-btn glass-btn-secondary text-sm" data-menu-collapse><i class="icon-minus-square"></i> Collapse</button>
+            {{if $movable}}
+            <form method="POST" action="{{route (print "admin." .Slug ".order")}}" data-menu-save>
+                {{csrfField}}
+                {{methodField "PUT"}}
+                <input type="hidden" name="_order">
+                <button type="submit" class="glass-btn glass-btn-primary text-sm"><i class="icon-save"></i> Save</button>
+            </form>
+            {{end}}
+            {{if .Refresh}}<a href="{{$index}}" class="glass-btn glass-btn-secondary text-sm"><i class="icon-sync-alt"></i> Refresh</a>{{end}}
+            {{if .Create}}{{$create := route (print "admin." .Slug ".create")}}{{if adminCan "GET" $create}}<a href="{{$create}}" class="glass-btn glass-btn-primary text-sm"><i class="icon-plus"></i> New</a>{{end}}{{end}}
+        </div>
+    </div>
+
+    <div class="p-4">
+        <div class="dd{{if not $movable}} dd-fixed{{end}}">
+            <ol class="dd-list">
+                {{range .Branches}}{{template "admin::partials.tree-branch" .}}{{end}}
+            </ol>
+            {{if not .Branches}}<p class="py-8 text-center text-sm text-gray-400">No rows yet.</p>{{end}}
+        </div>
+    </div>
+</div>
+<script src="{{vendorAsset "admin" "super-admin-tree.js"}}" defer></script>
+{{end}}

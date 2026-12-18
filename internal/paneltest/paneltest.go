@@ -24,13 +24,13 @@ const password = "secret-password"
 
 // New starts an application with the extensions installed and returns it with
 // an administrator logged in. It uses SQLite in memory unless
-// ADMIN_TEST_DATABASE_URL names another database. options may add commands and
-// a schedule, and env environment variables.
+// ADMIN_TEST_DATABASE_URL names another database. options may add commands, a
+// schedule and migrations, and env environment variables.
 func New(t *testing.T, options laravel.Options, env map[string]string, extensions ...admin.Extension) *laraveltest.Client {
 	t.Helper()
 
 	options.Packages = []laravel.Package{admin.New().Extend(extensions...)}
-	options.Migrations = []db.Migration{{Name: "2026_12_16_000000_create_cache_tables", Run: cache.CreateTables}}
+	options.Migrations = append([]db.Migration{{Name: "2026_12_16_000000_create_cache_tables", Run: cache.CreateTables}}, options.Migrations...)
 	options.Drivers = []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver}
 	client := laraveltest.New(t, options, laraveltest.Env(map[string]string{
 		"DATABASE_URL":   cmp.Or(os.Getenv("ADMIN_TEST_DATABASE_URL"), "sqlite::memory:"),

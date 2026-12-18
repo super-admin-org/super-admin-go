@@ -9,6 +9,7 @@
 package admin
 
 import (
+	"context"
 	"embed"
 	"fmt"
 	"io/fs"
@@ -73,9 +74,12 @@ type Admin struct {
 	resources []Resource
 	// widgets is nil for the default dashboard.
 	widgets func(r *web.Request) (Widget, error)
+	// navbar returns the widgets of the top bar, and is nil without any.
+	navbar func(ctx context.Context) (Navbar, error)
 
 	// base is the package's own template, and templates the application's.
 	base      *panelTemplate
+	builtIn   []*panelTemplate
 	templates []*panelTemplate
 	// extensions are the ones that Extend got, and installed what they added.
 	extensions []Extension
@@ -83,6 +87,8 @@ type Admin struct {
 	log        *ResourceOf[OperationLog]
 	// secrets are the inputs that the operation log leaves out.
 	secrets map[string]bool
+	// basePath is the application's folder, where the generators write.
+	basePath string
 }
 
 // New returns the admin panel with the given resources and pages.
@@ -98,6 +104,26 @@ func New(resources ...Resource) *Admin {
 //	})
 func (a *Admin) Dashboard(content func(r *web.Request) (Widget, error)) *Admin {
 	a.widgets = content
+
+	return a
+}
+
+// Navbar is what the top bar shows besides the admin's menu: Left after the
+// button of the side menu, and Right before the admin's name.
+type Navbar struct {
+	Left, Right []Widget
+}
+
+// Navbar adds widgets to the top bar of every page, such as a link or a
+// search form:
+//
+//	admin.New(posts()).Navbar(func(ctx context.Context) (admin.Navbar, error) {
+//		return admin.Navbar{Right: []admin.Widget{admin.HTML(`<a href="/" class="glass-btn glass-btn-secondary text-sm">Website</a>`)}}, nil
+//	})
+//
+// ctx is the request's context, which CurrentUser and URL take.
+func (a *Admin) Navbar(build func(ctx context.Context) (Navbar, error)) *Admin {
+	a.navbar = build
 
 	return a
 }
@@ -146,7 +172,7 @@ func (a *Admin) Register(app *laravel.Registrar) error {
 		if err := res.check(a.cfg); err != nil {
 			return fmt.Errorf("super admin: %w", err)
 		}
-		if res, ok := res.(modelResource); ok {
+		if res, ok := res.(interface{ secretInputs() []string }); ok {
 			for _, name := range res.secretInputs() {
 				a.secrets[strings.ToLower(name)] = true
 			}
@@ -171,10 +197,8 @@ func (a *Admin) Register(app *laravel.Registrar) error {
 	}
 	app.ViewFuncs(a.viewFuncs)
 	app.Migrations(migrations.All...)
-	app.Commands(
-		&InstallCommand{admin: a}, &CreateUserCommand{}, &ResetPasswordCommand{},
-		&MenuCommand{admin: a}, &ImportCommand{admin: a}, &TemplateCommand{admin: a}, &TwoFactorCommand{admin: a},
-	)
+	a.basePath = app.Config().App.BasePath
+	app.Commands(adminCommands(a)...)
 	app.Web(a.routes)
 
 	return nil

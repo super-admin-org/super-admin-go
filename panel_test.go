@@ -88,6 +88,10 @@ func newPanelWith(t *testing.T, options laravel.Options, with ...laraveltest.Opt
 		{Name: "2026_12_16_000000_create_events_table", Run: createEventsTable},
 		{Name: "2026_12_16_000001_create_talks_tables", Run: createTalksTables},
 		{Name: "2026_12_16_000002_create_products_tables", Run: createProductsTables},
+		{Name: "2026_12_17_000000_create_venues_table", Run: createVenuesTable},
+		{Name: "2026_12_17_000001_create_members_table", Run: createMembersTable},
+		{Name: "2026_12_17_000002_create_orders_tables", Run: createOrdersTables},
+		{Name: "2026_12_18_000000_create_genres_tables", Run: createGenresTables},
 	}
 	if options.Configure == nil {
 		// Uploads go to a folder that is deleted after the test.

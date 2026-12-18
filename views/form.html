@@ -21,13 +21,26 @@
     <form method="POST"{{if .Uploads}} enctype="multipart/form-data"{{end}} action="{{if .ID}}{{route (print "admin." .Slug ".update") "id" .ID}}{{else}}{{route (print "admin." .Slug ".store")}}{{end}}" class="p-5 space-y-4">
         {{csrfField}}
         {{if .ID}}{{methodField "PUT"}}{{end}}
+        {{range .Queue}}<input type="hidden" name="_queue[]" value="{{.}}">{{end}}
 
         {{range .Fields}}{{template "admin::partials.field" .}}{{end}}
 
-        <div class="flex justify-end gap-2 pt-2">
-            <a href="{{route (print "admin." .Slug ".index")}}" class="glass-btn glass-btn-secondary">Cancel</a>
-            <button type="submit" class="glass-btn glass-btn-primary">Save</button>
+        <div class="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 pt-2">
+            {{$after := old "_after"}}
+            <fieldset class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600">
+                <legend class="sr-only">After saving</legend>
+                <span class="text-gray-500" aria-hidden="true">After saving:</span>
+                <label class="flex items-center gap-1.5"><input type="radio" name="_after" value=""{{if not $after}} checked{{end}}> List</label>
+                <label class="flex items-center gap-1.5"><input type="radio" name="_after" value="view"{{if eq $after "view"}} checked{{end}}> View</label>
+                <label class="flex items-center gap-1.5"><input type="radio" name="_after" value="edit"{{if eq $after "edit"}} checked{{end}}> Continue editing</label>
+                <label class="flex items-center gap-1.5"><input type="radio" name="_after" value="create"{{if eq $after "create"}} checked{{end}}> Create another</label>
+            </fieldset>
+            <div class="flex gap-2">
+                <a href="{{route (print "admin." .Slug ".index")}}" class="glass-btn glass-btn-secondary">Cancel</a>
+                <button type="submit" class="glass-btn glass-btn-primary">Save</button>
+            </div>
         </div>
     </form>
 </div>
+<script src="{{vendorAsset "admin" "super-admin-form.js"}}" defer></script>
 {{end}}

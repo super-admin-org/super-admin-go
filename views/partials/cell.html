@@ -1,8 +1,52 @@
-{{/* One table cell. Receives an admin.gridCell: Text, HTML, Tags (Text, Class), Icon ("yes", "no"), Image, URL. */ -}}
-{{if .URL}}<a href="{{.URL}}" class="text-primary-600 hover:underline">{{end}}
+{{/* One table cell. Receives an admin.gridCell: Text, HTML, Code, Tags (Text, Class), Icon ("yes", "no"), Image, URL, Download, Prefix, Suffix, Copy, Secret, Progress, Images, Table (Headers, Rows), Detail (Kind, ID, Title, Label, Content, InRow), Edit (see cell-edit). */ -}}
+{{if .Edit}}{{template "admin::partials.cell-edit" .Edit}}
+{{- else if .Detail}}{{with .Detail -}}
+{{if eq .Kind "modal" -}}
+<button type="button" class="text-primary-600 hover:underline" data-sa-toggle="modal" data-sa-target="#{{.ID}}" data-cell-modal><i class="{{or .Icon "icon-clone"}}"></i> {{.Label}}</button>
+<div id="{{.ID}}" class="glass-modal hidden" role="dialog" aria-modal="true" aria-labelledby="{{.ID}}-title">
+    <div class="glass-modal-dialog glass-modal-lg">
+        <div class="glass-modal-content">
+            <div class="flex items-center justify-between border-b border-gray-200/60 px-5 py-3">
+                <h3 id="{{.ID}}-title" class="text-sm font-semibold text-gray-800">{{.Title}}</h3>
+                <button type="button" class="text-gray-400 hover:text-gray-600" data-sa-dismiss="modal" aria-label="Close"><i class="icon-times"></i></button>
+            </div>
+            <div class="max-h-[70vh] overflow-y-auto px-5 py-4 text-sm text-gray-700 whitespace-normal">{{.Content}}</div>
+        </div>
+    </div>
+</div>
+{{- else -}}
+<button type="button" class="text-primary-600 hover:underline" aria-expanded="false" aria-controls="{{.ID}}" data-cell-expand><i class="icon-caret-right" data-cell-expand-icon></i> {{.Label}}</button>
+{{- if not .InRow}}<div id="{{.ID}}" class="cell-expanded mt-2" hidden>{{.Content}}</div>{{end}}
+{{- end}}
+{{- end}}
+{{- else if .Table}}{{with .Table -}}
+<table class="cell-table">
+    {{with .Headers}}<thead><tr>{{range .}}<th>{{.}}</th>{{end}}</tr></thead>{{end}}
+    <tbody>{{range .Rows}}<tr>{{range .}}<td>{{.}}</td>{{end}}</tr>{{else}}<tr><td class="text-gray-400">None</td></tr>{{end}}</tbody>
+</table>
+{{- end}}
+{{- else if .Images -}}
+<div class="flex flex-wrap items-center gap-1" data-carousel>
+    {{range $i, $image := .Images}}<button type="button" class="rounded-md focus:outline-none focus:ring-2 focus:ring-primary-400" data-carousel-open="{{$i}}" aria-label="Open the pictures"><img src="{{$image}}" alt="" loading="lazy" class="h-10 w-10 rounded-md object-cover"></button>{{end}}
+    <template data-carousel-images>{{range .Images}}<img src="{{.}}" alt="">{{end}}</template>
+</div>
+{{- else if .Code -}}
+<pre class="cell-code">{{.Code}}</pre>
+{{- else if .Progress -}}
+<div class="flex min-w-[8rem] items-center gap-2" title="{{.Text}}">
+    <div class="h-2 flex-1 overflow-hidden rounded-full bg-gray-200" role="progressbar" aria-valuenow="{{.Percent}}" aria-valuemin="0" aria-valuemax="100"><div class="h-full rounded-full bg-primary-500" style="width: {{.Percent}}%"></div></div>
+    <span class="w-12 shrink-0 text-right text-xs tabular-nums text-gray-600">{{.Prefix}}{{.Text}}{{.Suffix}}</span>
+</div>
+{{- else -}}
+{{if .URL}}<a href="{{.URL}}" class="text-primary-600 hover:underline"{{if .Download}} download{{end}}>{{if .Download}}<i class="icon-download"></i> {{end}}{{end}}
+{{- with .Prefix}}<span class="text-gray-500">{{.}}</span>{{end}}
 {{- if .HTML}}{{.HTML}}
 {{- else if .Image}}<img src="{{.Image}}" alt="" loading="lazy" class="h-10 w-auto rounded-md">
 {{- else if .Icon}}<i class="{{if eq .Icon "yes"}}icon-check text-emerald-600{{else}}icon-times text-gray-400{{end}}" title="{{.Text}}"></i><span class="sr-only">{{.Text}}</span>
 {{- else if .Tags}}{{range .Tags}}<span class="{{.Class}} mr-1 mb-1">{{.Text}}</span>{{end}}
+{{- else if .Secret}}<button type="button" class="font-mono text-gray-500 hover:text-gray-700" data-cell-secret aria-label="Show the value">••••••</button><span hidden>{{.Text}}</span>
 {{- else}}{{.Text}}{{end}}
-{{- if .URL}}</a>{{end -}}
+{{- with .Suffix}}<span class="text-gray-500">{{.}}</span>{{end}}
+{{- if .URL}}</a>{{end}}
+{{- with .Copy}} <button type="button" class="text-gray-400 hover:text-primary-600" data-cell-copy="{{.}}" title="Copy" aria-label="Copy"><i class="icon-copy"></i></button>{{end}}
+{{- end -}}

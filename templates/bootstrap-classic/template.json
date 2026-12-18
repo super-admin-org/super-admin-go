@@ -1,0 +1,12 @@
+{
+    "label": "Bootstrap Classic",
+    "description": "The classic look of the PHP package: a dark slate sidebar, a white top bar, flat white cards and Bootstrap 5 colors, over the same pages as Tailwind Light.",
+    "framework": "tailwind",
+    "swatches": {
+        "sidebar": "#263544",
+        "header": "#ffffff",
+        "background": "#ecf0f5",
+        "primary": "#3a96ff"
+    },
+    "css": ["bootstrap-classic.css"]
+}
