@@ -9,7 +9,7 @@
         <div class="flex gap-2">
             <span class="glass-input w-auto font-mono text-sm text-gray-500 select-none" aria-hidden="true">laravel</span>
             <input type="text" id="command" name="command" value="{{or .Command (old "command")}}" spellcheck="false" autocomplete="off" placeholder="migrate:status" class="glass-input min-w-0 flex-1 font-mono text-sm">
-            <button type="submit" class="glass-btn glass-btn-primary text-sm"><i class="icon-play"></i> Run</button>
+            <button type="submit" class="glass-btn glass-btn-primary text-sm" data-manual="run"><i class="icon-play"></i> Run</button>
         </div>
         {{with error "command"}}<p class="text-sm text-red-600" role="alert">{{.}}</p>{{end}}
         <p class="text-xs text-gray-500">The command runs in a process of its own, without questions, in the application's folder.</p>
@@ -34,7 +34,7 @@
         <p class="text-xs text-gray-500">Choose one to put it in the box.</p>
     </div>
     {{with .Problem}}<div class="p-5"><div class="glass-alert-warning" role="status">The commands couldn't be listed: {{.}}</div></div>{{end}}
-    <div class="p-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+    <div class="p-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3" data-manual="commands">
         {{range .Groups}}
         <div>
             <h4 class="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">{{or .Name "General"}}</h4>

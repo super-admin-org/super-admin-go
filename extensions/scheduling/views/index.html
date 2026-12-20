@@ -13,7 +13,7 @@
     </div>
 
     <div class="relative overflow-x-auto">
-        <table class="glass-table">
+        <table class="glass-table" data-manual="tasks">
             <thead>
                 <tr><th>Task</th><th>Schedule</th><th>Next run</th><th>Last run</th>{{if .AllowRun}}<th class="text-right">Actions</th>{{end}}</tr>
             </thead>
@@ -60,7 +60,7 @@
                         <form method="POST" action="{{$run}}" class="inline" onsubmit="return confirm('Run this task now?')">
                             {{csrfField}}
                             <input type="hidden" name="task" value="{{.Key}}">
-                            <button type="submit" class="glass-btn glass-btn-primary glass-btn-xs"><i class="icon-play"></i> Run</button>
+                            <button type="submit" class="glass-btn glass-btn-primary glass-btn-xs" data-manual="run"><i class="icon-play"></i> Run</button>
                         </form>
                         {{end}}
                     </td>

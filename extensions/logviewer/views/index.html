@@ -8,7 +8,7 @@
 {{end}}
 
 <div class="grid gap-5 lg:grid-cols-4">
-    <div class="glass-card lg:col-span-1 self-start">
+    <div class="glass-card lg:col-span-1 self-start" data-manual="files">
         <h3 class="px-5 py-3 text-sm font-semibold text-gray-700 border-b border-gray-200/30">Files</h3>
         <ul class="p-2 space-y-0.5 max-h-96 overflow-y-auto">
             {{range .Files}}
@@ -33,20 +33,20 @@
             <div class="flex flex-wrap items-center gap-2">
                 <a href="{{.Latest}}" class="glass-btn glass-btn-secondary text-sm"><i class="icon-sync"></i> Latest</a>
                 {{if adminCan "GET" .Download}}
-                <a href="{{.Download}}" class="glass-btn glass-btn-secondary text-sm"><i class="icon-download"></i> Download</a>
+                <a href="{{.Download}}" class="glass-btn glass-btn-secondary text-sm" data-manual="download"><i class="icon-download"></i> Download</a>
                 {{end}}
                 {{$destroy := route "admin.log-viewer.destroy" "file" .File}}
                 {{if adminCan "DELETE" $destroy}}
                 <form method="POST" action="{{$destroy}}" onsubmit="return confirm('{{if .Today}}Empty this file? Its entries are lost.{{else}}Delete this file?{{end}}')">
                     {{csrfField}}
                     {{methodField "DELETE"}}
-                    <button type="submit" class="glass-btn glass-btn-danger text-sm"><i class="icon-trash"></i> {{if .Today}}Empty{{else}}Delete{{end}}</button>
+                    <button type="submit" class="glass-btn glass-btn-danger text-sm" data-manual="delete"><i class="icon-trash"></i> {{if .Today}}Empty{{else}}Delete{{end}}</button>
                 </form>
                 {{end}}
             </div>
         </div>
 
-        <form method="GET" action="{{route "admin.log-viewer.show" "file" .File}}" class="flex flex-wrap items-center gap-2 px-5 py-3 border-b border-gray-200/30">
+        <form method="GET" action="{{route "admin.log-viewer.show" "file" .File}}" data-manual="search" class="flex flex-wrap items-center gap-2 px-5 py-3 border-b border-gray-200/30">
             <select name="level" class="glass-select text-sm" style="width: 9rem" aria-label="Level" onchange="this.form.requestSubmit()">
                 <option value="">All levels</option>
                 {{range .Levels}}<option value="{{.}}"{{if eq . $.Level}} selected{{end}}>{{.}}</option>{{end}}

@@ -86,7 +86,8 @@ func options() laravel.Options {
 						admin.HTML(`<a href="https://super-admin.org/go/" class="glass-btn glass-btn-secondary text-sm"><i class="icon-book"></i> Docs</a>`),
 					}}, nil
 				}).
-				Extend(logviewer.New(), scheduling.New().AllowRun(), helpers.New()),
+				Extend(logviewer.New(), scheduling.New().AllowRun(), helpers.New()).
+				Manual("announcement", announcementManual),
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_16_000000_create_blog_tables", Run: createTables},
@@ -268,6 +269,23 @@ func announcement() admin.Resource {
 		Submit:  "Send",
 		Confirm: "Send this to every author?",
 	})
+}
+
+// announcementManual explains the page Announcement under its form, as the
+// panel's own pages do.
+var announcementManual = admin.Manual{
+	Title:   "Announcement",
+	English: "Send a message to every author.",
+	Bangla:  "সব লেখককে একটি বার্তা পাঠান।",
+	Steps: []admin.ManualStep{
+		{Target: "#subject", English: "Type the subject.", Bangla: "বিষয় লিখুন।"},
+		{Target: "#message", English: "Type the message.", Bangla: "বার্তা লিখুন।"},
+		{Target: "#urgent", English: "Turn on Urgent for news that can't wait.", Bangla: "জরুরি খবরের জন্য Urgent চালু করুন।"},
+		{English: "Press Send, and confirm.", Bangla: "Send চাপুন, তারপর নিশ্চিত করুন।"},
+	},
+	Needs: []admin.ManualNeed{
+		{Page: "authors", English: "The message goes to the authors.", Bangla: "বার্তাটি লেখকদের কাছে যায়।"},
+	},
 }
 
 // AuthorName and AuthorContact are the inputs of the steps of an invitation.

@@ -34,7 +34,7 @@
 
 {{with .Tools.Columns}}
 <div class="dropdown">
-    <button type="button" class="glass-btn glass-btn-secondary text-sm" data-sa-toggle="dropdown" aria-expanded="false" title="Columns"><i class="icon-columns"></i><span class="sr-only">Columns</span></button>
+    <button type="button" class="glass-btn glass-btn-secondary text-sm" data-sa-toggle="dropdown" aria-expanded="false" title="Columns" data-manual="columns"><i class="icon-columns"></i><span class="sr-only">Columns</span></button>
     <div class="dropdown-menu dropdown-menu-end hidden p-3 space-y-1" data-grid-columns>
         {{range .}}<label class="flex items-center gap-2 whitespace-nowrap text-sm text-gray-700"><input type="checkbox" name="_columns[]" value="{{.Name}}" form="grid-form"{{if .Shown}} checked{{end}} class="rounded"> {{.Label}}</label>{{end}}
         <button type="submit" form="grid-form" class="glass-btn glass-btn-primary glass-btn-sm mt-2 w-full">Show</button>
@@ -43,7 +43,7 @@
 {{end}}
 
 <div class="dropdown">
-    <button type="button" class="glass-btn glass-btn-secondary text-sm" data-sa-toggle="dropdown" aria-expanded="false"><i class="icon-download"></i> Export</button>
+    <button type="button" class="glass-btn glass-btn-secondary text-sm" data-sa-toggle="dropdown" aria-expanded="false" data-manual="export"><i class="icon-download"></i> Export</button>
     <div class="dropdown-menu dropdown-menu-end hidden">
         <a href="{{.Tools.ExportAllURL}}" class="dropdown-item">All, as CSV</a>
         <a href="{{.Tools.ExportPageURL}}" class="dropdown-item">This page, as CSV</a>

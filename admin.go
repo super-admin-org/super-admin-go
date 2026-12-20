@@ -26,7 +26,7 @@ import (
 )
 
 // Version is the package version shown in the panel.
-const Version = "0.1.1"
+const Version = "0.3.0"
 
 //go:embed views
 var views embed.FS
@@ -60,6 +60,13 @@ type Config struct {
 	// "changes", or "off" (ADMIN_OPERATION_LOG, default "all"). The panel's
 	// settings can change it.
 	OperationLog string
+	// Manual is whether the pages show their user manual: "show" or "hide"
+	// (ADMIN_MANUAL, default "show"). The panel's settings can change it.
+	Manual string
+	// ManualLanguage is the language of the user manual: "english",
+	// "bangla", or "both" (ADMIN_MANUAL_LANGUAGE, default "english"). The
+	// panel's settings can change it.
+	ManualLanguage string
 
 	// slugs are the slugs of the resources by model, for links between them.
 	slugs map[reflect.Type]string
@@ -89,6 +96,11 @@ type Admin struct {
 	secrets map[string]bool
 	// basePath is the application's folder, where the generators write.
 	basePath string
+	// ownManuals are the application's manuals, and manuals those of every
+	// page, which manualIndex finds by page.
+	ownManuals  []pageManual
+	manuals     []pageManual
+	manualIndex map[string]int
 }
 
 // New returns the admin panel with the given resources and pages.
@@ -151,6 +163,15 @@ func (a *Admin) Register(app *laravel.Registrar) error {
 	if a.cfg.OperationLog, err = logChoice.lookup("ADMIN_OPERATION_LOG", lookup(env, "ADMIN_OPERATION_LOG", "all")); err != nil {
 		return err
 	}
+	if a.cfg.Manual, err = manualChoice.lookup("ADMIN_MANUAL", lookup(env, "ADMIN_MANUAL", "show")); err != nil {
+		return err
+	}
+	if a.cfg.ManualLanguage, err = manualLanguageChoice.lookup("ADMIN_MANUAL_LANGUAGE", lookup(env, "ADMIN_MANUAL_LANGUAGE", "english")); err != nil {
+		return err
+	}
+	if err := a.checkManuals(); err != nil {
+		return err
+	}
 
 	if err := a.registerExtensions(app); err != nil {
 		return fmt.Errorf("super admin: %w", err)
@@ -182,6 +203,8 @@ func (a *Admin) Register(app *laravel.Registrar) error {
 		}
 		seen[res.Slug()] = true
 	}
+
+	a.collectManuals()
 
 	viewFiles, err := fs.Sub(views, "views")
 	if err != nil {

@@ -9,7 +9,7 @@
     <p class="text-sm text-gray-500">Laravel Go {{.Laravel}} · {{.Go}}</p>
 </div>
 
-<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4" data-manual="cards">
     {{range .Resources}}
         <a href="{{route (print "admin." .Slug ".index")}}" class="glass-card p-5 no-underline block hover:shadow-glass-lg transition-shadow">
             <div class="text-sm text-gray-500">{{.Title}}</div>

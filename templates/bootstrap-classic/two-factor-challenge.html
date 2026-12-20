@@ -22,10 +22,10 @@
                     {{with error "code"}}<div class="glass-alert-danger bc-auth-error" role="alert">{{.}}</div>{{end}}
                     <input type="text" name="code" id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" placeholder="000000" required autofocus class="glass-input bc-auth-code">
                 </div>
-                <button type="submit" class="glass-btn glass-btn-primary bc-auth-wide">Verify</button>
+                <button type="submit" class="glass-btn glass-btn-primary bc-auth-wide" data-manual="verify">Verify</button>
             </form>
 
-            <details class="bc-auth-recovery"{{if error "recovery_code"}} open{{end}}>
+            <details class="bc-auth-recovery" data-manual="recovery"{{if error "recovery_code"}} open{{end}}>
                 <summary>Use a recovery code</summary>
                 <form action="{{route "admin.two-factor.answer"}}" method="POST">
                     {{csrfField}}
@@ -39,7 +39,8 @@
 
             <p class="bc-auth-back"><a href="{{route "admin.login"}}">Back to login</a></p>
         </div>
-        <p class="bc-auth-footer">Powered by Super Admin for Laravel Go</p>
+        <p class="bc-auth-footer">Powered by <a href="https://super-admin.org/" target="_blank" rel="noopener">Super Admin for Laravel Go</a></p>
+        {{with adminManual}}{{template "admin::partials.manual" .}}{{end}}
     </main>
 </body>
 </html>

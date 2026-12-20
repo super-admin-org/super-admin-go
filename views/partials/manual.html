@@ -1,0 +1,37 @@
+{{/* The user manual of the page, under its content. Receives an admin.shownManual: Page, Heading, Intro, Needs, NeedsHeading, Steps, Docs, Show, Settings, SettingsLabel. Each text is a list of {Lang, Text}, one for each language that the Panel settings show. */}}
+<details id="page-manual" class="manual-box" open data-manual-box data-manual-page="{{.Page}}">
+    <summary class="manual-summary">
+        <i class="icon-question-circle" aria-hidden="true"></i>
+        <span>{{range $i, $text := .Heading}}{{if $i}} · {{end}}<span lang="{{$text.Lang}}">{{$text.Text}}</span>{{end}}</span>
+    </summary>
+    <div class="manual-body">
+        {{range .Intro}}<p class="manual-intro" lang="{{.Lang}}">{{.Text}}</p>{{end}}
+
+        {{with .Needs}}
+        <div class="manual-needs">
+            <h4>{{range $i, $text := $.NeedsHeading}}{{if $i}} · {{end}}<span lang="{{$text.Lang}}">{{$text.Text}}</span>{{end}}</h4>
+            <ul>
+                {{range .}}
+                <li>
+                    <i class="icon-link" aria-hidden="true"></i>
+                    <span>{{if .URL}}<a href="{{.URL}}">{{.Title}}</a>{{else}}<strong>{{.Title}}</strong>{{end}}:
+                    {{range .Texts}}<span class="manual-text" lang="{{.Lang}}">{{.Text}}</span>{{end}}</span>
+                </li>
+                {{end}}
+            </ul>
+        </div>
+        {{end}}
+
+        {{with .Steps}}
+        <ol class="manual-steps">
+            {{range .}}<li{{with .Target}} data-manual-step="{{.}}"{{end}}>{{range .Texts}}<span class="manual-text" lang="{{.Lang}}">{{.Text}}</span>{{end}}</li>{{end}}
+        </ol>
+        {{end}}
+
+        <div class="manual-links">
+            {{if .Steps}}<button type="button" class="manual-mark" data-manual-mark aria-pressed="false" hidden><i class="icon-map-marker-alt" aria-hidden="true"></i> {{.Show}}</button>{{end}}
+            {{range .Docs}}<a href="{{.URL}}" lang="{{.Lang}}" target="_blank" rel="noopener"><i class="icon-book" aria-hidden="true"></i> {{.Label}}</a>{{end}}
+            {{with .Settings}}<a href="{{.}}" class="manual-settings"><i class="icon-cog" aria-hidden="true"></i> {{$.SettingsLabel}}</a>{{end}}
+        </div>
+    </div>
+</details>

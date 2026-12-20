@@ -16,6 +16,7 @@ It is the Go edition of [super-admin-org/super-admin](https://github.com/super-a
 - **Operation log:** what each admin did, without passwords and other secrets.
 - **Templates and extensions:** change the look, or add pages from a package. A log viewer and a page of scheduled tasks are included.
 - **One binary:** views, styles, scripts and icons are embedded. Your application needs no Node.js.
+- **User manual:** every page explains its steps under its content, in English, Bangla or both, and links to the [full manual with pictures](https://super-admin.org/go/manual/).
 
 ## Requirements
 

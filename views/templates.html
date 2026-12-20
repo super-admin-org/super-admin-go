@@ -17,13 +17,13 @@
     <form method="POST" action="{{$reset}}">
         {{csrfField}}
         {{methodField "DELETE"}}
-        <button type="submit" class="glass-btn glass-btn-secondary text-sm"><i class="icon-undo"></i> Use the default</button>
+        <button type="submit" class="glass-btn glass-btn-secondary text-sm" data-manual="reset"><i class="icon-undo"></i> Use the default</button>
     </form>
     {{end}}
     {{end}}
 </div>
 
-<div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+<div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3" data-manual="templates">
     {{range .Templates}}
     <div class="glass-card overflow-hidden flex flex-col{{if .Active}} ring-2 ring-primary-500/70{{end}}">
         <div class="p-4 pb-0">
@@ -67,7 +67,7 @@
                     {{csrfField}}
                     {{methodField "PUT"}}
                     <input type="hidden" name="template" value="{{.Name}}">
-                    <button type="submit" class="glass-btn glass-btn-primary w-full justify-center"><i class="icon-paint-brush"></i> Activate</button>
+                    <button type="submit" class="glass-btn glass-btn-primary w-full justify-center" data-manual="activate"><i class="icon-paint-brush"></i> Activate</button>
                 </form>
                 {{end}}
             </div>

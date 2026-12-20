@@ -39,11 +39,12 @@
                         <input type="checkbox" name="remember" id="remember" value="1" {{if old "remember"}}checked{{end}}>
                         Remember me
                     </label>
-                    <button type="submit" class="glass-btn glass-btn-primary">Login</button>
+                    <button type="submit" class="glass-btn glass-btn-primary" data-manual="login">Login</button>
                 </div>
             </form>
         </div>
-        <p class="bc-auth-footer">Powered by Super Admin for Laravel Go</p>
+        <p class="bc-auth-footer">Powered by <a href="https://super-admin.org/" target="_blank" rel="noopener">Super Admin for Laravel Go</a></p>
+        {{with adminManual}}{{template "admin::partials.manual" .}}{{end}}
     </main>
 </body>
 </html>

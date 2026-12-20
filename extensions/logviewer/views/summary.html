@@ -4,7 +4,7 @@
     issues also Text, Error, Type, Location, SQL, Origin, Known, Fix), IssueCount, ActivityCount, Scanned, Size, Partly,
     First, Last.
 */}}
-<section class="glass-card" aria-labelledby="log-summary">
+<section class="glass-card" aria-labelledby="log-summary" data-manual="summary">
     <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 py-3 border-b border-gray-200/30">
         <h3 id="log-summary" class="text-sm font-semibold text-gray-700">Summary</h3>
         <p class="text-xs text-gray-500">{{if .Partly}}last {{.Scanned}} of {{.Size}}{{else}}whole file, {{.Size}}{{end}}{{if .First}} · {{.First}} – {{.Last}}{{end}}</p>

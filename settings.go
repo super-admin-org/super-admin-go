@@ -40,13 +40,15 @@ type panelKey struct{}
 // panel is what the pages of one request share.
 type panel struct {
 	admin *Admin
+	// page is the key of the page's manual.
+	page string
 	// settings loads admin_settings once for each request.
 	settings func() (map[string]string, error)
 }
 
 // prepare gives the request its panel.
 func (a *Admin) prepare(r *web.Request, next web.Next) *web.Response {
-	p := &panel{admin: a}
+	p := &panel{admin: a, page: manualPage(r.Route().URI, a.cfg.Prefix)}
 	ctx := context.WithValue(r.Context(), panelKey{}, p)
 	p.settings = sync.OnceValues(func() (map[string]string, error) { return loadSettings(ctx) })
 
@@ -182,6 +184,7 @@ func (a *Admin) showPanel(r *web.Request) *web.Response {
 		twoFactorChoice.field(settings[twoFactorSetting], a.cfg.TwoFactor),
 		logChoice.field(settings[logSetting], a.cfg.OperationLog),
 	}}
+	page.Fields = append(page.Fields, a.manualFields(settings)...)
 	if page.Protected, page.Accounts, err = countProtected(r); err != nil {
 		return web.Fail(err)
 	}
@@ -191,14 +194,19 @@ func (a *Admin) showPanel(r *web.Request) *web.Response {
 
 func (a *Admin) savePanel(r *web.Request) *web.Response {
 	var form struct {
-		Title        string `json:"title"`
-		TwoFactor    string `json:"two_factor"`
-		OperationLog string `json:"operation_log"`
+		Title          string   `json:"title"`
+		TwoFactor      string   `json:"two_factor"`
+		OperationLog   string   `json:"operation_log"`
+		Manual         string   `json:"manual"`
+		ManualLanguage string   `json:"manual_language"`
+		ManualHidden   []string `json:"manual_hidden"`
 	}
 	if err := r.ValidateInto(&form,
 		rule.Field(&form.Title, rule.Max(60)),
 		rule.Field(&form.TwoFactor, rule.In(twoFactorChoice.values()...)),
 		rule.Field(&form.OperationLog, rule.In(logChoice.values()...)),
+		rule.Field(&form.Manual, rule.In(manualChoice.values()...)),
+		rule.Field(&form.ManualLanguage, rule.In(manualLanguageChoice.values()...)),
 	); err != nil {
 		return web.Fail(err)
 	}
@@ -206,6 +214,8 @@ func (a *Admin) savePanel(r *web.Request) *web.Response {
 	err := db.Transaction(r, func(ctx context.Context) error {
 		for key, value := range map[string]string{
 			titleSetting: form.Title, twoFactorSetting: form.TwoFactor, logSetting: form.OperationLog,
+			manualSetting: form.Manual, manualLanguageSetting: form.ManualLanguage,
+			manualHiddenSetting: a.keepPages(form.ManualHidden),
 		} {
 			if err := saveSetting(ctx, key, value); err != nil {
 				return err

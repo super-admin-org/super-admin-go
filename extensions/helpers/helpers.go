@@ -76,6 +76,9 @@ func (e *Extension) Register(panel *admin.Registrar) error {
 	panel.SubMenu("Helpers", "Commands", "icon-terminal", "helpers/terminal/commands")
 	panel.SubMenu("Helpers", "Routes", "icon-list-alt", "helpers/routes")
 	panel.Permission("Admin helpers", "ext.helpers", "/helpers*")
+	for _, page := range []string{"helpers/scaffold", "helpers/scaffold/form", "helpers/terminal/database", "helpers/terminal/commands", "helpers/routes"} {
+		panel.Manual(page, manuals[page])
+	}
 	panel.Views(files)
 	panel.App().Migrations(db.Migration{Name: "2024_01_01_000000_create_scaffolds_table", Run: createScaffoldsTables})
 	panel.Resource(scaffolds(base))

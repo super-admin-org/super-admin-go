@@ -14,17 +14,17 @@
                 {{range .Actions}}{{if adminCan "POST" (route .Route "action" .Key)}}
                 <button type="{{if .Fields}}button{{else}}submit{{end}}" form="action-{{.Key}}" name="ids[]" value="{{$.ID}}"{{if .Fields}} data-grid-action-open{{end}} class="glass-btn glass-btn-{{if .Danger}}danger{{else}}secondary{{end}} text-sm"><i class="{{or .Icon "icon-bolt"}}"></i> {{.Title}}</button>
                 {{end}}{{end}}
-                {{if not .NoList}}<a href="{{route (print "admin." .Slug ".index")}}" class="glass-btn glass-btn-secondary text-sm"><i class="icon-list"></i> List</a>{{end}}
+                {{if not .NoList}}<a href="{{route (print "admin." .Slug ".index")}}" class="glass-btn glass-btn-secondary text-sm" data-manual="list"><i class="icon-list"></i> List</a>{{end}}
                 {{if not .NoEdit}}
                 {{$edit := route (print "admin." .Slug ".edit") "id" .ID}}
-                {{if adminCan "GET" $edit}}<a href="{{$edit}}" class="glass-btn glass-btn-primary text-sm"><i class="icon-edit"></i> Edit</a>{{end}}
+                {{if adminCan "GET" $edit}}<a href="{{$edit}}" class="glass-btn glass-btn-primary text-sm" data-manual="edit"><i class="icon-edit"></i> Edit</a>{{end}}
                 {{end}}
                 {{$destroy := route (print "admin." .Slug ".destroy") "id" .ID}}
                 {{if and (not .NoDelete) (adminCan "DELETE" $destroy)}}
                 <form method="POST" action="{{$destroy}}" class="inline" onsubmit="return confirm('Delete this row?')">
                     {{csrfField}}
                     {{methodField "DELETE"}}
-                    <button type="submit" class="glass-btn glass-btn-danger text-sm"><i class="icon-trash"></i> Delete</button>
+                    <button type="submit" class="glass-btn glass-btn-danger text-sm" data-manual="delete"><i class="icon-trash"></i> Delete</button>
                 </form>
                 {{end}}
             </div>

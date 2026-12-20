@@ -28,7 +28,7 @@
     <p class="text-sm text-gray-600">After your password, you also type a 6-digit code from an authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator, 1Password, or Authy.</p>
 
     {{with .RecoveryCodes}}
-    <div class="rounded-xl border border-emerald-200 bg-emerald-50/80 p-4">
+    <div class="rounded-xl border border-emerald-200 bg-emerald-50/80 p-4" data-manual="recovery-codes">
         <h4 class="flex items-center gap-2 text-sm font-semibold text-emerald-800"><i class="icon-key"></i> Recovery codes</h4>
         <p class="text-xs text-emerald-700 mt-1 mb-3">Save these codes somewhere safe, such as a password manager. Each code signs you in once if you lose your phone. They are shown only now.</p>
         <div class="grid grid-cols-2 gap-1.5 font-mono text-sm">
@@ -61,7 +61,7 @@
     {{else if .Secret}}
     <div class="grid gap-5 sm:grid-cols-5 items-start">
         <div class="sm:col-span-2 flex justify-center">
-            <div class="p-2 bg-white rounded-xl border border-gray-200 shadow-sm">{{.QRCode}}</div>
+            <div class="p-2 bg-white rounded-xl border border-gray-200 shadow-sm" data-manual="qr">{{.QRCode}}</div>
         </div>
         <div class="sm:col-span-3 flex flex-col gap-2">
             <p class="text-sm font-medium text-gray-800">1. Scan this QR code with your authenticator app.</p>
@@ -86,7 +86,7 @@
     {{else if ne .Mode "off"}}
     <form method="POST" action="{{route "admin.two-factor.begin"}}">
         {{csrfField}}
-        <button type="submit" class="glass-btn glass-btn-primary"><i class="icon-qrcode"></i> Turn on two-factor</button>
+        <button type="submit" class="glass-btn glass-btn-primary" data-manual="turn-on"><i class="icon-qrcode"></i> Turn on two-factor</button>
     </form>
     {{end}}
 </div>

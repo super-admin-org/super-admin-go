@@ -2516,3 +2516,54 @@ a.form-step-link:hover { @apply text-primary-600; }
 .glass-toast[hidden] { display: none; }
 @keyframes glass-toast-in { from { opacity: 0; transform: translateY(-0.5rem); } }
 @media (prefers-reduced-motion: reduce) { .glass-toast { animation: none; } }
+
+/* --- The user manual under each page, and its numbers on the page --- */
+.manual-box {
+  @apply mt-6 rounded-glass border border-primary-200/60 bg-white/70 text-sm text-gray-700 shadow-sm backdrop-blur-[16px];
+}
+.manual-summary {
+  @apply flex cursor-pointer select-none items-center gap-2 px-5 py-3 font-semibold text-gray-700;
+}
+.manual-summary .icon-question-circle { @apply text-primary-500; }
+.manual-box[open] > .manual-summary { @apply border-b border-gray-200/50; }
+.manual-body { @apply space-y-4 px-5 py-4; }
+.manual-intro { @apply text-gray-600; }
+.manual-needs { @apply rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3; }
+.manual-needs h4 { @apply mb-1 text-xs font-semibold uppercase tracking-wide text-amber-800; }
+.manual-needs li { @apply flex items-start gap-2 py-0.5 text-amber-900; }
+.manual-needs li > i { @apply mt-1 text-xs; }
+.manual-needs a { @apply font-semibold text-primary-700 underline underline-offset-2; }
+.manual-steps { counter-reset: manual-step; @apply space-y-2; }
+.manual-steps > li { counter-increment: manual-step; @apply relative flex flex-col gap-0.5 pl-9; }
+.manual-steps > li::before {
+  content: counter(manual-step);
+  @apply absolute left-0 top-0 flex h-6 w-6 items-center justify-center rounded-full bg-primary-500 text-xs font-semibold text-white;
+}
+.manual-steps > li[hidden] { display: none; }
+.manual-steps > li[data-manual-step] { @apply cursor-pointer; }
+.manual-steps > li[data-manual-step]:hover { @apply text-primary-700; }
+.manual-text[lang='bn'] + .manual-text, .manual-text + .manual-text[lang='bn'] { @apply text-gray-500; }
+.manual-needs .manual-text + .manual-text { @apply ml-1; }
+.manual-links { @apply flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-gray-200/50 pt-3; }
+.manual-links a { @apply inline-flex items-center gap-1.5 text-primary-600 hover:underline; }
+.manual-mark {
+  @apply inline-flex items-center gap-1.5 rounded-lg border border-primary-200 bg-primary-50 px-3 py-1 text-xs font-medium text-primary-700 hover:bg-primary-100;
+}
+.manual-mark[aria-pressed='true'] { @apply border-primary-500 bg-primary-500 text-white; }
+.manual-mark[hidden] { display: none; }
+.manual-badge {
+  @apply pointer-events-none fixed z-[70] flex h-6 w-6 items-center justify-center rounded-full bg-rose-500 text-xs font-bold text-white shadow-lg ring-2 ring-white;
+}
+.manual-target { outline: 2px dashed rgb(244 63 94 / 0.85); outline-offset: 3px; }
+.manual-flash { animation: manual-flash 1.2s ease-out; }
+@keyframes manual-flash { 0%, 60% { outline: 3px solid rgb(244 63 94); outline-offset: 4px; } }
+@media (prefers-reduced-motion: reduce) { .manual-flash { animation: none; } }
+/* On the login page's colors */
+.manual-on-dark { @apply mt-6; }
+.manual-on-dark .manual-box { @apply border-white/30 bg-white/20 text-white; }
+.manual-on-dark .manual-summary, .manual-on-dark .manual-intro { @apply text-white; }
+.manual-on-dark .manual-summary .icon-question-circle { @apply text-white; }
+.manual-on-dark .manual-box[open] > .manual-summary, .manual-on-dark .manual-links { @apply border-white/20; }
+.manual-on-dark .manual-text[lang='bn'] + .manual-text, .manual-on-dark .manual-text + .manual-text[lang='bn'] { @apply text-white/70; }
+.manual-on-dark .manual-links a { @apply text-white; }
+.manual-on-dark .manual-steps > li::before { @apply bg-white text-primary-700; }

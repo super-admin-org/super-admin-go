@@ -164,7 +164,7 @@ func TestATreeShowsAndOrdersRows(t *testing.T) {
 
 	// An admin who may only look sees no Save button and can't save.
 	editor := editorOf(t, client, "GET", "/genres*")
-	editor.Get("/admin/genres").AssertOK().AssertDontSeeHTML("data-menu-save").AssertSeeHTML("dd-fixed")
+	editor.Get("/admin/genres").AssertOK().AssertDontSeeHTML("data-menu-save>").AssertSeeHTML("dd-fixed")
 	editor.Put("/admin/genres", orderOf(t, place{ID: id(veg.ID)})).AssertForbidden()
 }
 

@@ -731,3 +731,10 @@ input:where([type="checkbox"], [type="radio"]):focus {
   font-size: 12px;
   color: var(--bc-muted);
 }
+
+.bc-auth .manual-box {
+  margin-top: 1rem;
+  border-radius: 4px;
+  border-color: #d2d6de;
+  background: #fff;
+}

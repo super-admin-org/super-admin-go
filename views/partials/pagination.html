@@ -1,6 +1,6 @@
 {{/* Page links. Receives the framework's paginator. */}}
 {{if gt .LastPage 1}}
-<nav class="glass-pagination" aria-label="Pages">
+<nav class="glass-pagination" aria-label="Pages" data-manual="pagination">
     {{range .Links}}
     {{if .URL}}<a href="{{.URL}}" class="glass-page-item{{if .Active}} active{{end}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a>
     {{else}}<span class="glass-page-item disabled">{{.Label}}</span>{{end}}

@@ -79,6 +79,16 @@ func (e *Extension) Register(panel *admin.Registrar) error {
 	panel.Describe("Scheduling", "Lists the scheduled tasks with their next and last runs.")
 	panel.Menu("Scheduling", "icon-clock", "scheduling")
 	panel.Permission("Scheduling", "ext.scheduling", "/scheduling", "/scheduling/*")
+	panel.Manual("scheduling", admin.Manual{
+		Title:   "Scheduling",
+		English: "The tasks that the application runs on a schedule, with their last and next runs. They run while the command schedule:work runs on the server.",
+		Bangla:  "অ্যাপ্লিকেশন নির্ধারিত সময়ে যে কাজগুলো চালায়, তাদের শেষ ও পরের রান সহ। সার্ভারে schedule:work কমান্ড চললে এগুলো চলে।",
+		Steps: []admin.ManualStep{
+			{Target: `[data-manual="tasks"]`, English: "Read when each task runs, in words and as a cron expression.", Bangla: "প্রতিটি কাজ কখন চলে, কথায় ও cron এক্সপ্রেশনে দেখুন।"},
+			{Target: `[data-manual="run"]`, English: "Press Run to run a task now. Open Output in its row to see what it printed.", Bangla: "এখনই কোনো কাজ চালাতে Run চাপুন। কী প্রিন্ট করেছে দেখতে সেই সারির Output খুলুন।"},
+		},
+		Docs: "scheduling",
+	})
 	panel.Views(files)
 	// Every package and the application add their tasks to the same schedule,
 	// so it has all of them once the application has started.

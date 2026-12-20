@@ -177,7 +177,7 @@ func TestRowsAreDraggedIntoTheirOrder(t *testing.T) {
 		AssertSeeHTML(`name="ids[]" value="` + id(alpha.ID) + `" form="grid-order"`)
 	assertOrder(t, page, "Beta 50%", "Alpha")
 	// Sorted by a column, the rows can't be dragged.
-	client.Get("/admin/talks?_sort=title").AssertOK().AssertDontSee("Save order").AssertDontSeeHTML("data-grid-drag-head")
+	client.Get("/admin/talks?_sort=title").AssertOK().AssertDontSeeHTML("</i> Save order</button>").AssertDontSeeHTML("data-grid-drag-head")
 
 	order := func(talks ...Talk) url.Values {
 		values := url.Values{}

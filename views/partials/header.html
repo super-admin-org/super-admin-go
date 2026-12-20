@@ -13,6 +13,7 @@
         {{with adminUser}}
         <div class="flex items-center gap-3">
             {{with $navbar.Right}}<div class="navbar-items flex items-center gap-2" data-navbar="right">{{.}}</div>{{end}}
+            {{if adminManual}}<a href="#page-manual" class="p-2 rounded-lg text-gray-500 hover:bg-white/50 hover:text-primary-600 transition-colors" title="How to use this page" data-manual-open><i class="icon-question-circle text-lg" aria-hidden="true"></i><span class="sr-only">How to use this page</span></a>{{end}}
             <div class="dropdown">
                 <button type="button" id="user-menu" data-sa-toggle="dropdown" aria-expanded="false" class="flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-primary-600">
                     {{with adminAvatar}}<img src="{{.}}" alt="" class="h-8 w-8 rounded-full object-cover">{{end}}

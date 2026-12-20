@@ -75,7 +75,7 @@
                     {{if $order}}<td class="w-8"><button type="button" class="grid-drag-handle" data-grid-drag title="Drag to move the row, or use the arrow keys" aria-label="Move row {{$row.ID}}"><i class="icon-grip-vertical"></i></button><input type="hidden" name="ids[]" value="{{$row.ID}}" form="grid-order"></td>{{end}}
                     {{if $selectable}}<td><input type="checkbox" name="ids[]" value="{{$row.ID}}" form="grid-selection" data-grid-select aria-label="Select row {{$row.ID}}"></td>{{end}}
                     {{range .Cells}}<td>{{template "admin::partials.cell" .}}</td>{{end}}
-                    <td class="text-right whitespace-nowrap">
+                    <td class="text-right whitespace-nowrap" data-manual="row-actions">
                         {{range $page.Actions}}{{if eq .Kind "row"}}{{if adminCan "POST" (route .Route "action" .Key)}}
                         <button type="{{if .Fields}}button{{else}}submit{{end}}" form="action-{{.Key}}" name="ids[]" value="{{$row.ID}}"{{if .Fields}} data-grid-action-open{{end}} class="glass-btn glass-btn-{{if .Danger}}danger{{else}}secondary{{end}} glass-btn-xs" title="{{.Title}}"><i class="{{or .Icon "icon-bolt"}}"></i><span class="sr-only">{{.Title}}</span></button>
                         {{end}}{{end}}{{end}}

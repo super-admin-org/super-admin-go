@@ -58,6 +58,7 @@ type Registrar struct {
 	assets      fs.FS
 	styles      []string
 	scripts     []string
+	manuals     []pageManual
 }
 
 // Extend installs extensions. Run admin:import after adding one: it adds the

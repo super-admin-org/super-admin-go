@@ -18,7 +18,7 @@
         <textarea id="query" name="query" rows="5" spellcheck="false" placeholder="select * from admin_users" class="glass-input w-full font-mono text-sm">{{or .Query (old "query")}}</textarea>
         {{with error "query"}}<p class="text-sm text-red-600" role="alert">{{.}}</p>{{end}}
         <div class="flex justify-end">
-            <button type="submit" class="glass-btn glass-btn-primary text-sm"><i class="icon-play"></i> Run</button>
+            <button type="submit" class="glass-btn glass-btn-primary text-sm" data-manual="run"><i class="icon-play"></i> Run</button>
         </div>
     </form>
 </div>

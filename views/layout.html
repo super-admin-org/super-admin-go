@@ -23,6 +23,7 @@
                     <div class="glass-alert-success mb-4" role="status">{{.}}</div>
                 {{end}}
                 {{block "content" .}}{{end}}
+                {{with adminManual}}{{template "admin::partials.manual" .}}{{end}}
             </main>
             {{with session "toast"}}{{if session "toast_alert"}}
             <div id="toast-alert" class="glass-modal" role="alertdialog" aria-modal="true" aria-labelledby="toast-alert-text" data-toast-alert>
@@ -47,7 +48,7 @@
             {{end}}{{end}}
 
             <footer class="px-6 py-3 text-xs text-gray-500">
-                Super Admin for Laravel Go v{{adminVersion}}
+                <a href="https://super-admin.org/" target="_blank" rel="noopener" class="hover:text-primary-600 hover:underline">Super Admin for Laravel Go</a> v{{adminVersion}}
             </footer>
         </div>
     </div>

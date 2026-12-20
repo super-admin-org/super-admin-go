@@ -94,6 +94,8 @@ func (e *Extension) Register(panel *admin.Registrar) error {
 	panel.Describe("Log viewer", "Reads the log files in storage/logs, sums up their errors, and suggests how to solve them.")
 	panel.Menu("Log viewer", "icon-exclamation-triangle", "logs")
 	panel.Permission("Logs", "ext.log-viewer", "/logs", "/logs/*")
+	panel.Manual("logs", manual)
+	panel.Manual("logs/show", manual)
 	panel.Views(files)
 	panel.Routes(func(route *routing.Router) {
 		route.Get("/logs", v.index).Name("index")
@@ -341,4 +343,19 @@ func humanSize(bytes int64) string {
 	}
 
 	return strconv.FormatFloat(float64(bytes)/(1<<30), 'f', 1, 64) + " GB"
+}
+
+// manual is the user manual of the log viewer's page.
+var manual = admin.Manual{
+	Title:   "Log viewer",
+	English: "Read the application's log files, see a summary of their problems with the ways to solve them, and find entries.",
+	Bangla:  "অ্যাপ্লিকেশনের লগ ফাইল পড়ুন, সমস্যাগুলোর সারাংশ ও সমাধানের উপায় দেখুন, এবং এন্ট্রি খুঁজুন।",
+	Steps: []admin.ManualStep{
+		{Target: `[data-manual="files"]`, English: "Choose a log file on the left. The newest one opens first.", Bangla: "বাঁ দিক থেকে একটি লগ ফাইল বেছে নিন। সবচেয়ে নতুনটি প্রথমে খোলে।"},
+		{Target: `[data-manual="summary"]`, English: "Read the summary: the problems found, how often, and how to solve them.", Bangla: "সারাংশ পড়ুন: কী সমস্যা পাওয়া গেছে, কতবার, এবং কীভাবে সমাধান করবেন।"},
+		{Target: `[data-manual="search"]`, English: "Choose a level or type words to find entries.", Bangla: "এন্ট্রি খুঁজতে লেভেল বেছে নিন বা শব্দ লিখুন।"},
+		{Target: `[data-manual="download"]`, English: "Press Download to save the file, for example to send it to a developer.", Bangla: "ফাইলটি সেভ করতে Download চাপুন, যেমন ডেভেলপারকে পাঠানোর জন্য।"},
+		{Target: `[data-manual="delete"]`, English: "Delete an old file, or empty today's file.", Bangla: "পুরনো ফাইল মুছুন, বা আজকের ফাইল খালি করুন।"},
+	},
+	Docs: "log-viewer",
 }

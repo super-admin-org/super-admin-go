@@ -5,7 +5,7 @@
 <div class="glass-card">
     <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b border-gray-200/30">
         <h3 class="text-sm font-semibold text-gray-700">Routes <span class="text-gray-400 font-normal">({{len .Routes}}{{if ne (len .Routes) .Total}} of {{.Total}}{{end}})</span></h3>
-        <form method="GET" class="flex flex-wrap items-center gap-2">
+        <form method="GET" class="flex flex-wrap items-center gap-2" data-manual="filter">
             {{with .Sort}}<input type="hidden" name="sort" value="{{.}}">{{end}}
             <label class="sr-only" for="route-method">Method</label>
             <select id="route-method" name="method" class="glass-select text-sm" style="width: 7.5rem">
@@ -23,7 +23,7 @@
     </div>
     {{with .Problem}}<div class="p-5"><div class="glass-alert-warning" role="status">The routes couldn't be listed: {{.}}</div></div>{{end}}
     <div class="relative overflow-x-auto">
-        <table class="glass-table text-sm">
+        <table class="glass-table text-sm" data-manual="routes">
             <thead>
                 <tr>
                     <th>Method</th>

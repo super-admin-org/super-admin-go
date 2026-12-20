@@ -197,7 +197,7 @@ func TestYourOwnAccountAndTheAdministratorRoleCantBeDeleted(t *testing.T) {
 	user := find[admin.User](t, root, "username", "root")
 	role := find[admin.Role](t, root, "slug", "administrator")
 
-	root.Get("/admin/auth/users").AssertOK().AssertDontSee("Delete")
+	root.Get("/admin/auth/users").AssertOK().AssertDontSeeHTML("icon-trash")
 	root.Delete("/admin/auth/users/" + id(user.ID)).AssertForbidden()
 	root.Delete("/admin/auth/roles/" + id(role.ID)).AssertForbidden()
 	root.AssertDatabaseCount("admin_users", 1).AssertDatabaseCount("admin_roles", 1)
@@ -323,7 +323,7 @@ func TestTheMenuPageShowsOnlyWhatTheAdminMayDo(t *testing.T) {
 
 	root.Get("/admin/auth/menu").AssertSeeHTML("data-menu-save").AssertSeeHTML("dd-action-delete").AssertSee("Submit")
 	editor.Get("/admin/auth/menu").AssertOK().
-		AssertDontSeeHTML("data-menu-save").AssertDontSeeHTML("dd-action-delete").AssertDontSee("Submit")
+		AssertDontSeeHTML("data-menu-save>").AssertDontSeeHTML("dd-action-delete").AssertDontSeeHTML(">Submit</button>")
 	editor.Put("/admin/auth/menu", url.Values{"_order": {"[]"}}).AssertForbidden()
 }
 

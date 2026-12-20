@@ -1456,3 +1456,95 @@ window.SuperAdminUI.Modal = SaModal;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })();
+
+// The user manual under the page. It stays closed on a page where the admin
+// closed it, leaves out the steps whose part isn't on the page, and can put
+// the number of each step on its part of the page.
+(function () {
+  const start = () => {
+    const box = document.querySelector('[data-manual-box]');
+    if (!box) return;
+    const key = 'super-admin-manual-closed:' + box.dataset.manualPage;
+    try {
+      if (localStorage.getItem(key)) box.open = false;
+    } catch (e) {}
+    box.addEventListener('toggle', () => {
+      try {
+        if (box.open) localStorage.removeItem(key);
+        else localStorage.setItem(key, '1');
+      } catch (e) {}
+    });
+    document.querySelectorAll('[data-manual-open]').forEach((link) => link.addEventListener('click', () => (box.open = true)));
+
+    const steps = [];
+    box.querySelectorAll('[data-manual-step]').forEach((li) => {
+      let target = null;
+      try {
+        target = document.querySelector(li.dataset.manualStep);
+      } catch (e) {}
+      if (!target || box.contains(target)) {
+        li.hidden = true;
+        return;
+      }
+      steps.push({ li, target });
+    });
+    const items = [...box.querySelectorAll('.manual-steps > li')].filter((li) => !li.hidden);
+    const shown = (el) => el.getClientRects().length > 0;
+
+    steps.forEach(({ li, target }) => {
+      li.addEventListener('click', () => {
+        if (!shown(target)) return;
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.classList.remove('manual-flash');
+        void target.offsetWidth;
+        target.classList.add('manual-flash');
+      });
+    });
+
+    const button = box.querySelector('[data-manual-mark]');
+    if (!button || steps.length === 0) return;
+    button.hidden = false;
+    let badges = [];
+    const place = () => {
+      badges.forEach(({ badge, target }) => {
+        const rect = target.getBoundingClientRect();
+        badge.hidden = !shown(target);
+        badge.style.top = Math.max(rect.top - 10, 0) + 'px';
+        badge.style.left = Math.max(rect.left - 10, 0) + 'px';
+      });
+    };
+    let frame = 0;
+    const later = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(place);
+    };
+    button.addEventListener('click', () => {
+      const on = button.getAttribute('aria-pressed') !== 'true';
+      button.setAttribute('aria-pressed', String(on));
+      badges.forEach(({ badge, target }) => {
+        badge.remove();
+        target.classList.remove('manual-target');
+      });
+      badges = [];
+      window.removeEventListener('scroll', later, true);
+      window.removeEventListener('resize', later);
+      if (!on) return;
+      steps.forEach(({ li, target }) => {
+        const badge = document.createElement('span');
+        badge.className = 'manual-badge';
+        badge.setAttribute('aria-hidden', 'true');
+        badge.textContent = items.indexOf(li) + 1;
+        document.body.appendChild(badge);
+        target.classList.add('manual-target');
+        badges.push({ badge, target });
+      });
+      place();
+      window.addEventListener('scroll', later, true);
+      window.addEventListener('resize', later);
+      const first = steps.find(({ target }) => shown(target));
+      if (first) first.target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();

@@ -2,6 +2,14 @@
 
 This package follows [semantic versioning](https://semver.org). While it is at `0.x`, a minor version may change the API, and this file lists every such change under **Breaking**.
 
+## 0.3.0 (not released yet)
+
+- Every page shows a user manual under its content: what the page is for, the pages to fill in before it (such as the permissions before the roles), and its numbered steps. The button "Show the steps on the page" puts each step's number on its part of the page, and a link opens the full manual with pictures on super-admin.org.
+- The manuals are in English and Bangla. Admin > Panel settings chooses the language (English, Bangla, or both), hides every manual, or hides the manual of chosen pages. `ADMIN_MANUAL` and `ADMIN_MANUAL_LANGUAGE` set the defaults.
+- The application's resources get the manuals of lists, forms and detail pages. `Admin.Manual` writes the manual of one of the application's pages, and `Registrar.Manual` that of an extension's page. The extensions Log viewer, Scheduling and Helpers have manuals for their pages.
+- The footer and the login pages link to https://super-admin.org/.
+- The panel's footer and the `admin` command show the right version. 0.2.1 showed 0.1.1.
+
 ## 0.2.1 (2026-12-20)
 
 The first release with the changes below. The tag `v0.2.0` points at the code of 0.1.1 by mistake, so use 0.2.1.

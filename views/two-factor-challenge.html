@@ -42,12 +42,12 @@
                             class="w-full px-4 py-3 bg-white/15 border border-white/20 rounded-xl text-white text-center text-2xl font-mono tracking-[0.5em] placeholder-white/30 focus:outline-none focus:ring-2 focus:ring-white/40 focus:bg-white/20 transition-all">
                     </div>
 
-                    <button type="submit" class="w-full py-2.5 bg-white/25 hover:bg-white/35 border border-white/30 text-white font-semibold rounded-xl shadow-glass transition-all duration-300 hover:shadow-glass-lg">
+                    <button type="submit" data-manual="verify" class="w-full py-2.5 bg-white/25 hover:bg-white/35 border border-white/30 text-white font-semibold rounded-xl shadow-glass transition-all duration-300 hover:shadow-glass-lg">
                         Verify
                     </button>
                 </form>
 
-                <details class="mt-6"{{if error "recovery_code"}} open{{end}}>
+                <details class="mt-6" data-manual="recovery"{{if error "recovery_code"}} open{{end}}>
                     <summary class="cursor-pointer text-sm text-white/80 hover:text-white">Use a recovery code</summary>
 
                     <form action="{{route "admin.two-factor.answer"}}" method="POST" class="space-y-3 mt-3">
@@ -66,7 +66,8 @@
                 <p class="text-center text-sm mt-6"><a href="{{route "admin.login"}}" class="text-white/70 hover:text-white transition-colors">Back to login</a></p>
             </div>
 
-            <p class="text-center text-white/60 text-xs mt-6">Powered by Super Admin for Laravel Go</p>
+            <p class="text-center text-white/60 text-xs mt-6">Powered by <a href="https://super-admin.org/" target="_blank" rel="noopener" class="text-white/80 hover:text-white underline underline-offset-2">Super Admin for Laravel Go</a></p>
+            {{with adminManual}}<div class="manual-on-dark">{{template "admin::partials.manual" .}}</div>{{end}}
         </div>
     </div>
 </body>

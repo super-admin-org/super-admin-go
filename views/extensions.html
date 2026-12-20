@@ -22,13 +22,13 @@
 
         <div class="mt-auto pt-2 flex flex-wrap gap-2">
             {{if .URL}}{{if adminCan "GET" .URL}}
-            <a href="{{.URL}}" class="glass-btn glass-btn-secondary text-sm"><i class="icon-external-link-alt"></i> Open</a>
+            <a href="{{.URL}}" class="glass-btn glass-btn-secondary text-sm" data-manual="open"><i class="icon-external-link-alt"></i> Open</a>
             {{end}}{{end}}
             {{$import := route "admin.auth.extensions.import" "extension" .Name}}
             {{if and .Missing (adminCan "POST" $import)}}
             <form method="POST" action="{{$import}}">
                 {{csrfField}}
-                <button type="submit" class="glass-btn glass-btn-primary text-sm"><i class="icon-download"></i> Import</button>
+                <button type="submit" class="glass-btn glass-btn-primary text-sm" data-manual="import"><i class="icon-download"></i> Import</button>
             </form>
             {{end}}
         </div>

@@ -53,13 +53,14 @@
                         Remember me
                     </label>
 
-                    <button type="submit" class="w-full py-2.5 bg-white/25 hover:bg-white/35 border border-white/30 text-white font-semibold rounded-xl shadow-glass transition-all duration-300 hover:shadow-glass-lg">
+                    <button type="submit" data-manual="login" class="w-full py-2.5 bg-white/25 hover:bg-white/35 border border-white/30 text-white font-semibold rounded-xl shadow-glass transition-all duration-300 hover:shadow-glass-lg">
                         Login
                     </button>
                 </form>
             </div>
 
-            <p class="text-center text-white/60 text-xs mt-6">Powered by Super Admin for Laravel Go</p>
+            <p class="text-center text-white/60 text-xs mt-6">Powered by <a href="https://super-admin.org/" target="_blank" rel="noopener" class="text-white/80 hover:text-white underline underline-offset-2">Super Admin for Laravel Go</a></p>
+            {{with adminManual}}<div class="manual-on-dark">{{template "admin::partials.manual" .}}</div>{{end}}
         </div>
     </div>
 </body>

@@ -18,7 +18,7 @@
 
     {{with error "_form"}}<div class="glass-alert-danger mx-5 mt-5" role="alert">{{.}}</div>{{end}}
 
-    <form method="POST"{{if .Uploads}} enctype="multipart/form-data"{{end}} action="{{if .ID}}{{route (print "admin." .Slug ".update") "id" .ID}}{{else}}{{route (print "admin." .Slug ".store")}}{{end}}" class="p-5 space-y-4">
+    <form method="POST"{{if .Uploads}} enctype="multipart/form-data"{{end}} action="{{if .ID}}{{route (print "admin." .Slug ".update") "id" .ID}}{{else}}{{route (print "admin." .Slug ".store")}}{{end}}" class="p-5 space-y-4" data-manual="fields">
         {{csrfField}}
         {{if .ID}}{{methodField "PUT"}}{{end}}
         {{range .Queue}}<input type="hidden" name="_queue[]" value="{{.}}">{{end}}
@@ -27,7 +27,7 @@
 
         <div class="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 pt-2">
             {{$after := old "_after"}}
-            <fieldset class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600">
+            <fieldset class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600" data-manual="after-save">
                 <legend class="sr-only">After saving</legend>
                 <span class="text-gray-500" aria-hidden="true">After saving:</span>
                 <label class="flex items-center gap-1.5"><input type="radio" name="_after" value=""{{if not $after}} checked{{end}}> List</label>
@@ -37,7 +37,7 @@
             </fieldset>
             <div class="flex gap-2">
                 <a href="{{route (print "admin." .Slug ".index")}}" class="glass-btn glass-btn-secondary">Cancel</a>
-                <button type="submit" class="glass-btn glass-btn-primary">Save</button>
+                <button type="submit" class="glass-btn glass-btn-primary" data-manual="save">Save</button>
             </div>
         </div>
     </form>

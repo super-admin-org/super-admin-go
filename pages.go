@@ -33,6 +33,7 @@ func (a *Admin) viewFuncs(ctx context.Context) template.FuncMap {
 		},
 		"adminCan":    func(method, link string) bool { return a.mayFollow(CurrentUser(ctx), method, link) },
 		"adminNavbar": func() shownNavbar { return a.shownNavbar(ctx) },
+		"adminManual": func() *shownManual { return a.shownManual(ctx) },
 	}
 }
 
