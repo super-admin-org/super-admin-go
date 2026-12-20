@@ -2,7 +2,9 @@
 
 This package follows [semantic versioning](https://semver.org). While it is at `0.x`, a minor version may change the API, and this file lists every such change under **Breaking**.
 
-## 0.2.0 (not released yet)
+## 0.2.1 (2026-12-20)
+
+The first release with the changes below. The tag `v0.2.0` points at the code of 0.1.1 by mistake, so use 0.2.1.
 
 ### Forms
 
