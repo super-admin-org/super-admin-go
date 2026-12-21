@@ -1,5 +1,5 @@
-{{/* One item of the tree on the menu page, with the items below it. Receives an admin.menuBranch: ID, Title, Icon, URL, Children. */}}
-<li class="dd-item" data-id="{{.ID}}">
+{{/* One item of the tree on the menu page, with the items below it. Receives an admin.menuBranch: ID, Title, Icon, URL, Hidden, Children. */}}
+<li class="dd-item{{if .Hidden}} dd-hidden{{end}}" data-id="{{.ID}}">
     <div class="dd-handle">
         <span class="dd-content">
             <i class="{{.Icon}}"></i>
@@ -7,6 +7,15 @@
             {{with .URL}}<a href="{{.}}" class="dd-nodrag">{{.}}</a>{{end}}
         </span>
         <span class="dd-actions dd-nodrag">
+            {{$visibility := route "admin.auth.menu.visibility" "id" .ID}}
+            {{if adminCan "PUT" $visibility}}
+            <form method="POST" action="{{$visibility}}" data-menu-visibility>
+                {{csrfField}}
+                {{methodField "PUT"}}
+                <input type="hidden" name="visible" value="{{if .Hidden}}1{{else}}0{{end}}">
+                <button type="submit" role="switch" aria-checked="{{if .Hidden}}false{{else}}true{{end}}" class="dd-switch" title="Show in the menu"><span class="sr-only">Show {{.Title}} in the menu</span></button>
+            </form>
+            {{end}}
             {{$edit := route "admin.auth.menu.edit" "id" .ID}}
             {{if adminCan "GET" $edit}}<a href="{{$edit}}" class="dd-action-btn dd-action-edit" title="Edit"><i class="icon-edit"></i><span class="sr-only">Edit {{.Title}}</span></a>{{end}}
             {{$destroy := route "admin.auth.menu.destroy" "id" .ID}}

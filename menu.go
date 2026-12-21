@@ -3,6 +3,8 @@ package admin
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"html/template"
 	"slices"
 	"strings"
 
@@ -27,7 +29,8 @@ func menuRows(ctx context.Context) ([]Menu, error) {
 
 // menu returns the sidebar items the signed-in admin may see. An item with
 // roles shows only to those roles and to administrators, and an item with a
-// permission only to admins who have it. A hidden item hides its children.
+// permission only to admins who have it. An item that shows to nobody, or not
+// to this admin, leaves out its children too.
 func (a *Admin) menu(ctx context.Context) ([]MenuItem, error) {
 	rows, err := menuRows(ctx)
 	if err != nil {
@@ -39,7 +42,7 @@ func (a *Admin) menu(ctx context.Context) ([]MenuItem, error) {
 	build = func(parent int64) []MenuItem {
 		var items []MenuItem
 		for _, row := range rows {
-			if row.ParentID != parent || !row.visibleTo(user) {
+			if row.ParentID != parent || hiddenFromAll(rows, row) || !row.visibleTo(user) {
 				continue
 			}
 			items = append(items, MenuItem{Title: row.Title, Icon: row.Icon, URL: a.menuURL(row), Children: build(row.ID)})
@@ -49,6 +52,26 @@ func (a *Admin) menu(ctx context.Context) ([]MenuItem, error) {
 	}
 
 	return build(0), nil
+}
+
+// hiddenFromAll reports whether item, which the menu's top leads to, is
+// switched off, or is a group whose items are all switched off.
+func hiddenFromAll(rows []Menu, item Menu) bool {
+	if item.Hidden {
+		return true
+	}
+	group := false
+	for _, row := range rows {
+		if row.ParentID != item.ID {
+			continue
+		}
+		if !hiddenFromAll(rows, row) {
+			return false
+		}
+		group = true
+	}
+
+	return group
 }
 
 func (m Menu) visibleTo(user *User) bool {
@@ -131,7 +154,9 @@ type menuBranch struct {
 	Title string
 	Icon  string
 	// URL is empty for an item with others below it, which only opens them.
-	URL      string
+	URL string
+	// Hidden is true for an item that is switched off for every admin.
+	Hidden   bool
 	Children []menuBranch
 }
 
@@ -169,7 +194,7 @@ func (a *Admin) branches(rows []Menu) []menuBranch {
 	var branch func(row Menu) menuBranch
 	branch = func(row Menu) menuBranch {
 		seen[row.ID] = true
-		item := menuBranch{ID: row.ID, Title: row.Title, Icon: row.Icon}
+		item := menuBranch{ID: row.ID, Title: row.Title, Icon: row.Icon, Hidden: bool(row.Hidden)}
 		for _, child := range rows {
 			if child.ParentID == row.ID && !seen[child.ID] {
 				item.Children = append(item.Children, branch(child))
@@ -257,6 +282,74 @@ func (a *Admin) saveMenuOrder(r *web.Request) *web.Response {
 	}
 
 	return web.RedirectRoute("admin.auth.menu.index").With("status", "Menu order saved.")
+}
+
+// saveMenuVisibility shows or hides an item for every admin. Its page stays
+// open to those who may open it. A script gets the new sidebar menu as HTML,
+// and the form without one goes back to the menu page.
+func (a *Admin) saveMenuVisibility(r *web.Request) *web.Response {
+	item, err := model.FromRoute[Menu](r, "id")
+	if err != nil {
+		return web.Fail(err)
+	}
+	var form struct {
+		Visible *bool `json:"visible"`
+	}
+	if err := r.ValidateInto(&form, rule.Field(&form.Visible, rule.Required)); err != nil {
+		return web.Fail(err)
+	}
+	if err := model.Update(r, &item, db.Values{"is_visible": *form.Visible}); err != nil {
+		return web.Fail(err)
+	}
+
+	message := fmt.Sprintf("%q is shown in the menu.", item.Title)
+	if item.Hidden {
+		rows, err := menuRows(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		message = fmt.Sprintf("%q is hidden from the menu for everyone.", item.Title)
+		if leadsTo(rows, item.ID, "auth/menu") {
+			message = fmt.Sprintf("%q is hidden, and with it the link to this page. Open %s to show it again.", item.Title, a.url("auth/menu"))
+		}
+	}
+	if !r.ExpectsJSON() {
+		return web.RedirectRoute("admin.auth.menu.index").With("status", message)
+	}
+
+	items, err := a.menu(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var menu template.HTML
+	for _, item := range items {
+		html, err := render(r, "partials.menu", item)
+		if err != nil {
+			return web.Fail(err)
+		}
+		menu += html
+	}
+
+	return web.JSON(map[string]any{"visible": !item.Hidden, "message": message, "menu": menu})
+}
+
+// leadsTo reports whether the item with the ID links to the path, or is above
+// the item that does.
+func leadsTo(rows []Menu, id int64, path string) bool {
+	seen := map[int64]bool{}
+	for at := itemFor(rows, path); at != nil && !seen[at.ID]; {
+		if at.ID == id {
+			return true
+		}
+		seen[at.ID] = true
+		i := slices.IndexFunc(rows, func(row Menu) bool { return row.ID == at.ParentID })
+		if i < 0 {
+			return false
+		}
+		at = &rows[i]
+	}
+
+	return false
 }
 
 // parentOptions lists the items that can be the parent of the item with the

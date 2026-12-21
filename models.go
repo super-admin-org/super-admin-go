@@ -1,6 +1,9 @@
 package admin
 
-import "time"
+import (
+	"database/sql/driver"
+	"time"
+)
 
 // The timestamps are pointers because the PHP edition leaves them NULL in the
 // rows it seeds.
@@ -60,18 +63,45 @@ func (Permission) TableName() string { return "admin_permissions" }
 
 // Menu is one item of the sidebar menu in admin_menu.
 type Menu struct {
-	ID         int64      `json:"id"`
-	ParentID   int64      `json:"parent_id"`
-	Order      int64      `json:"order"`
-	Title      string     `json:"title"`
-	Icon       string     `json:"icon"`
-	URI        *string    `json:"uri" db:"uri"`
-	Permission *string    `json:"permission"`
-	CreatedAt  *time.Time `json:"created_at"`
-	UpdatedAt  *time.Time `json:"updated_at"`
+	ID         int64   `json:"id"`
+	ParentID   int64   `json:"parent_id"`
+	Order      int64   `json:"order"`
+	Title      string  `json:"title"`
+	Icon       string  `json:"icon"`
+	URI        *string `json:"uri" db:"uri"`
+	Permission *string `json:"permission"`
+	// Hidden takes the item, with everything below it, out of every admin's
+	// sidebar. It doesn't protect the item's page.
+	Hidden    Hidden     `json:"hidden" db:"is_visible"`
+	CreatedAt *time.Time `json:"created_at"`
+	UpdatedAt *time.Time `json:"updated_at"`
 
 	Roles []Role `json:"roles,omitzero" model:"belongs_to_many,table=admin_role_menu,parent_column=menu_id,related_column=role_id"`
 }
 
 // TableName keeps the table name the PHP edition uses.
 func (Menu) TableName() string { return "admin_menu" }
+
+// Hidden is whether a menu item is hidden. The PHP edition's column says the
+// opposite, is_visible, so Hidden is stored the other way around. That keeps a
+// Menu that doesn't mention it visible.
+type Hidden bool
+
+// Value implements driver.Valuer.
+func (h Hidden) Value() (driver.Value, error) { return !bool(h), nil }
+
+// Scan implements sql.Scanner.
+func (h *Hidden) Scan(src any) error {
+	if src == nil {
+		*h = false
+
+		return nil
+	}
+	visible, err := driver.Bool.ConvertValue(src)
+	if err != nil {
+		return err
+	}
+	*h = Hidden(!visible.(bool))
+
+	return nil
+}

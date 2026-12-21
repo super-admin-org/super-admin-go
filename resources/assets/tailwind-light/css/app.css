@@ -1596,6 +1596,56 @@ body.sidebar-collapsed #sidebar nav span {
   box-shadow: 0 1px 4px rgba(220, 38, 38, 0.15);
 }
 
+/* The switch that shows or hides a menu item */
+.dd-switch {
+  position: relative;
+  display: block;
+  width: 2rem;
+  height: 1.125rem;
+  margin-right: 0.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: #cbd5e1;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.dd-switch::after {
+  content: '';
+  position: absolute;
+  top: 0.125rem;
+  left: 0.125rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s;
+}
+
+.dd-switch[aria-checked="true"] {
+  background: var(--sa-primary);
+}
+
+.dd-switch[aria-checked="true"]::after {
+  transform: translateX(0.875rem);
+}
+
+.dd-switch:focus-visible {
+  outline: 2px solid var(--sa-primary);
+  outline-offset: 2px;
+}
+
+[aria-busy="true"] > .dd-switch {
+  opacity: 0.6;
+}
+
+/* A hidden item is dimmed, once, with everything below it */
+.dd-hidden .dd-content {
+  opacity: 0.45;
+}
+
 /* pull-right override for nestable */
 .dd-handle .pull-right {
   float: none;

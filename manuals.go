@@ -280,6 +280,7 @@ func builtInManuals(extensions bool) []pageManual {
 			Bangla:  "মেনু হলো বাঁয়ের সাইডবার। আইটেম যোগ করুন, এক আইটেমের ভেতরে আরেকটি রাখুন, এবং কে দেখবে তা বেছে নিন।",
 			Steps: []ManualStep{
 				{Target: `[data-manual="menu-form"]`, English: "Fill in the form: the parent, the title, the icon and the URI, such as posts. Then press Submit.", Bangla: "ফর্মটি পূরণ করুন: প্যারেন্ট, টাইটেল, আইকন ও URI, যেমন posts। তারপর Submit চাপুন।"},
+				{Target: ".dd-switch", English: "Switch an item off to hide it, and everything inside it, from the menu of every admin. Switch it on to show it again. This is saved at once.", Bangla: "কোনো আইটেমের সুইচ বন্ধ করলে সেটি ও তার ভেতরের সবকিছু সব অ্যাডমিনের মেনু থেকে লুকিয়ে যায়। আবার দেখাতে সুইচ চালু করুন। এটি সাথে সাথে সেভ হয়।"},
 				{Target: "[data-menu-tree]", English: "Drag the items to change their order, or onto another item to put them inside it.", Bangla: "আইটেম টেনে ক্রম বদলান, বা অন্য আইটেমের উপর টেনে তার ভেতরে রাখুন।"},
 				{Target: "[data-menu-save]", English: "Press Save to keep the new order.", Bangla: "নতুন ক্রম রাখতে Save চাপুন।"},
 				{Target: "[data-menu-expand]", English: "Press Expand or Collapse to open or close every branch.", Bangla: "সব শাখা খুলতে বা বন্ধ করতে Expand বা Collapse চাপুন।"},

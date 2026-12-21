@@ -15,6 +15,7 @@ var All = []db.Migration{
 	{Name: "2016_01_04_173148_create_admin_tables", Run: createAdminTables},
 	{Name: "2026_11_19_000000_create_admin_settings_table", Run: createSettingsTable},
 	{Name: "2026_11_20_000000_add_two_factor_columns_to_admin_users_table", Run: addTwoFactorColumns},
+	{Name: "2026_12_21_000000_add_is_visible_column_to_admin_menu_table", Run: addMenuVisibility},
 }
 
 func createIfMissing(ctx context.Context, table string, define func(table *schema.Blueprint)) error {
@@ -103,6 +104,17 @@ func createSettingsTable(ctx context.Context) error {
 		table.String("key").Length(190).Unique()
 		table.Text("value").Nullable()
 		table.Timestamps()
+	})
+}
+
+func addMenuVisibility(ctx context.Context) error {
+	exists, err := schema.HasColumn(ctx, "admin_menu", "is_visible")
+	if err != nil || exists {
+		return err
+	}
+
+	return schema.Alter(ctx, "admin_menu", func(table *schema.Blueprint) {
+		table.Boolean("is_visible").Default(true)
 	})
 }
 

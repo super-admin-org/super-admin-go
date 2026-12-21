@@ -87,6 +87,10 @@ func TestTheMenuCommandCanShowWhatItWouldAdd(t *testing.T) {
 func TestRestoreTablesPutsBackTheMenuRolesAndPermissions(t *testing.T) {
 	client := signedInPanel(t)
 	ctx := client.Context()
+	hidden := find[admin.Menu](t, client, "uri", "events")
+	if err := model.Update(ctx, &hidden, db.Values{"is_visible": false}); err != nil {
+		t.Fatal(err)
+	}
 	saved := tablesOf(t, ctx, true)
 	if len(saved.Permissions) == 0 || len(saved.Menu) == 0 || len(saved.RoleUsers) == 0 {
 		t.Fatalf("the panel has no rows to save: %+v", saved)
@@ -110,7 +114,8 @@ func TestRestoreTablesPutsBackTheMenuRolesAndPermissions(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	client.AssertDatabaseHas("admin_menu", db.Values{"uri": "events"})
+	client.AssertDatabaseHas("admin_menu", db.Values{"uri": "events", "is_visible": false})
+	client.AssertDatabaseHas("admin_menu", db.Values{"uri": "auth/users", "is_visible": true})
 	client.AssertDatabaseMissing("admin_roles", db.Values{"slug": "extra"})
 	client.AssertDatabaseMissing("admin_role_users", db.Values{"role_id": extra.ID})
 	client.AssertDatabaseHas("admin_role_users", db.Values{"user_id": root.ID})

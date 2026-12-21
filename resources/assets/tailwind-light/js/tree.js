@@ -33,6 +33,50 @@ document.querySelectorAll('[data-menu-tree]').forEach((card) => {
     });
   }
 
+  // The switches save at once, without a new page, which would undo a move that
+  // isn't saved yet.
+  const note = document.querySelector('[data-menu-message]');
+  let timer;
+  const say = (message, failed) => {
+    note.textContent = message;
+    note.classList.toggle('text-red-600', failed);
+    note.hidden = false;
+    clearTimeout(timer);
+    timer = setTimeout(() => (note.hidden = true), 8000);
+  };
+  card.addEventListener('submit', (e) => {
+    const form = e.target.closest('[data-menu-visibility]');
+    if (!form) return;
+    e.preventDefault();
+    if (form.getAttribute('aria-busy')) return;
+    const button = form.querySelector('[role="switch"]');
+    form.setAttribute('aria-busy', 'true');
+    fetch(form.action, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      body: new URLSearchParams(new FormData(form)),
+    })
+      .then((response) => response.json().then((answer) => ({ ok: response.ok, answer })))
+      .then(({ ok, answer }) => {
+        if (!ok) {
+          say(answer.message || 'The change wasn’t saved.', true);
+          return;
+        }
+        button.setAttribute('aria-checked', String(answer.visible));
+        form.elements.visible.value = answer.visible ? '0' : '1';
+        form.closest('.dd-item').classList.toggle('dd-hidden', !answer.visible);
+        const menu = document.getElementById('menu');
+        if (menu) {
+          menu.innerHTML = answer.menu;
+          window.SuperAdminUI?.updateSidebarActive();
+        }
+        say(answer.message, false);
+      })
+      .catch(() => say('The change wasn’t saved. Check the connection and try again.', true))
+      .finally(() => form.removeAttribute('aria-busy'));
+  });
+
   const toggle = (hidden) => top.querySelectorAll('.dd-list').forEach((list) => list.classList.toggle('hidden', hidden));
   card.querySelector('[data-menu-expand]').addEventListener('click', () => toggle(false));
   card.querySelector('[data-menu-collapse]').addEventListener('click', () => toggle(true));

@@ -26,7 +26,7 @@ import (
 )
 
 // Version is the package version shown in the panel.
-const Version = "0.3.0"
+const Version = "0.4.0"
 
 //go:embed views
 var views embed.FS
@@ -258,6 +258,7 @@ func (a *Admin) routes(route *routing.Router, cfg *config.Config) {
 				a.permissions().routes(route)
 				a.menus().routes(route)
 				route.Put("/auth/menu", a.saveMenuOrder).Name("auth.menu.order")
+				route.Put("/auth/menu/{id}/visibility", a.saveMenuVisibility).Name("auth.menu.visibility")
 				a.logRoutes(route)
 				route.Get("/auth/templates", a.showTemplates).Name("auth.templates.index")
 				route.Put("/auth/templates", a.saveTemplate).Name("auth.templates.update")

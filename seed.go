@@ -292,6 +292,9 @@ func seedSource(pkg, name string, t Tables, users bool) string {
 		fmt.Fprintf(&b, "\t\t{ID: %d, ParentID: %d, Order: %d, Title: %q, Icon: %q", m.ID, m.ParentID, m.Order, m.Title, m.Icon)
 		text("URI", m.URI)
 		text("Permission", m.Permission)
+		if m.Hidden {
+			b.WriteString(", Hidden: true")
+		}
 		b.WriteString("},\n")
 	}
 	b.WriteString("\t},\n")

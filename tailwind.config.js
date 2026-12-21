@@ -8,6 +8,9 @@ export default {
     './extensions/**/*.html',
     './extensions/**/*.go',
   ],
+  // Only the panel's script adds these classes: the current page in the sidebar,
+  // the dark layer behind a dialog, and the arrow of an open section.
+  safelist: ['glass-menu-item-active', 'glass-modal-backdrop', 'rotate-90'],
   theme: {
     extend: {
       colors: {

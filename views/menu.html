@@ -1,4 +1,4 @@
-{{/* The menu page. Receives an admin.menuPage: Title, Slug, Items (ID, Title, Icon, URL, Children), Fields (the form for a new item). */}}
+{{/* The menu page. Receives an admin.menuPage: Title, Slug, Items (ID, Title, Icon, URL, Hidden, Children), Fields (the form for a new item). */}}
 {{template "admin::layout" .}}
 
 {{define "title"}}{{.Title}} | {{adminTitle}}{{end}}
@@ -13,6 +13,7 @@
 </div>
 
 {{with error "_order"}}<div class="glass-alert-danger mb-4" role="alert">{{.}}</div>{{end}}
+<div role="status"><p class="glass-toast" data-menu-message hidden></p></div>
 
 <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
     <div class="glass-card min-w-0" data-menu-tree>

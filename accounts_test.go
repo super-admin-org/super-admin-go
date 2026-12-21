@@ -279,6 +279,61 @@ func TestMenuItemsAreMovedByDragging(t *testing.T) {
 	root.AssertDatabaseHas("admin_menu", db.Values{"id": dashboard.ID, "parent_id": 0, "order": 4})
 }
 
+func TestTheSwitchHidesAMenuItemFromEveryAdmin(t *testing.T) {
+	root, editor := editorPanel(t, "", "*")
+	events := find[admin.Menu](t, root, "uri", "events")
+	link := `/admin/events" class="glass-menu-item"`
+	flip := func(item admin.Menu, visible string) *webtest.Response {
+		return root.From("/admin/auth/menu").Put("/admin/auth/menu/"+id(item.ID)+"/visibility", url.Values{"visible": {visible}})
+	}
+
+	root.Get("/admin/auth/menu").AssertOK().AssertSeeHTML(link).AssertSeeHTML(`aria-checked="true"`).AssertDontSeeHTML(`aria-checked="false"`)
+	flip(events, "0").AssertRedirect("/admin/auth/menu").AssertSee("is hidden from the menu for everyone.").
+		AssertDontSeeHTML(link).AssertSeeHTML(`aria-checked="false"`).AssertSeeHTML("dd-item dd-hidden")
+	root.AssertDatabaseHas("admin_menu", db.Values{"id": events.ID, "is_visible": false, "title": events.Title, "order": events.Order})
+	editor.Get("/admin").AssertOK().AssertDontSeeHTML(link)
+	// The page still opens.
+	root.Get("/admin/events").AssertOK()
+
+	flip(events, "maybe").AssertInvalid("visible")
+	flip(events, "").AssertInvalid("visible")
+	flip(admin.Menu{ID: 999}, "0").AssertNotFound()
+
+	// Editing an item leaves its switch alone.
+	root.Put("/admin/auth/menu/"+id(events.ID), url.Values{"parent_id": {"0"}, "title": {"Shows"}, "icon": {"icon-bars"}, "uri": {"events"}}).
+		AssertRedirect("/admin/auth/menu")
+	root.AssertDatabaseHas("admin_menu", db.Values{"id": events.ID, "is_visible": false, "title": "Shows"})
+
+	flip(events, "1").AssertRedirect("/admin/auth/menu").AssertSee("is shown in the menu.").AssertSeeHTML(link)
+	editor.Get("/admin").AssertSeeHTML(link)
+}
+
+func TestAHiddenGroupHidesItsItems(t *testing.T) {
+	root := signedInPanel(t)
+	group := find[admin.Menu](t, root, "title", "Admin")
+	users := `/admin/auth/users" class="glass-menu-item"`
+	flip := func(item int64, visible string) *webtest.Response {
+		return root.From("/admin/auth/menu").Put("/admin/auth/menu/"+id(item)+"/visibility", url.Values{"visible": {visible}})
+	}
+
+	// The group has the link to the menu page, which the message gives.
+	flip(group.ID, "0").AssertRedirect("/admin/auth/menu").AssertSee("Open /admin/auth/menu to show it again.").AssertDontSeeHTML(users)
+	flip(group.ID, "1").AssertRedirect("/admin/auth/menu").AssertSeeHTML(users)
+
+	// A group whose items are all hidden is hidden too.
+	items, err := model.Query[admin.Menu]().WhereEq("parent_id", group.ID).Get(root.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	heading := `<span class="sidebar-text">Admin</span>`
+	for _, item := range items {
+		root.Get("/admin").AssertSeeHTML(heading)
+		flip(item.ID, "0").AssertRedirect("/admin/auth/menu")
+	}
+	root.Get("/admin").AssertDontSeeHTML(heading)
+	root.Get("/admin/auth/menu").AssertOK().AssertSeeHTML(fmt.Sprintf(`data-id="%d"`, group.ID))
+}
+
 func TestTheMenuPageShowsLostItems(t *testing.T) {
 	root := signedInPanel(t)
 	dashboard := find[admin.Menu](t, root, "title", "Dashboard")
@@ -321,10 +376,13 @@ func TestAMenuItemNeedsAPermission(t *testing.T) {
 func TestTheMenuPageShowsOnlyWhatTheAdminMayDo(t *testing.T) {
 	root, editor := editorPanel(t, "GET", "*")
 
-	root.Get("/admin/auth/menu").AssertSeeHTML("data-menu-save").AssertSeeHTML("dd-action-delete").AssertSee("Submit")
+	root.Get("/admin/auth/menu").AssertSeeHTML("data-menu-save").AssertSeeHTML(`role="switch"`).AssertSeeHTML("dd-action-delete").AssertSee("Submit")
 	editor.Get("/admin/auth/menu").AssertOK().
-		AssertDontSeeHTML("data-menu-save>").AssertDontSeeHTML("dd-action-delete").AssertDontSeeHTML(">Submit</button>")
+		AssertDontSeeHTML("data-menu-save>").AssertDontSeeHTML(`role="switch"`).AssertDontSeeHTML("dd-action-delete").AssertDontSeeHTML(">Submit</button>")
 	editor.Put("/admin/auth/menu", url.Values{"_order": {"[]"}}).AssertForbidden()
+	item := find[admin.Menu](t, root, "uri", "events")
+	editor.Put("/admin/auth/menu/"+id(item.ID)+"/visibility", url.Values{"visible": {"0"}}).AssertForbidden()
+	root.AssertDatabaseHas("admin_menu", db.Values{"id": item.ID, "is_visible": true})
 }
 
 func TestAdminsChangeTheirOwnPassword(t *testing.T) {

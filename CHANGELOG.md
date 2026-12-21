@@ -2,7 +2,15 @@
 
 This package follows [semantic versioning](https://semver.org). While it is at `0.x`, a minor version may change the API, and this file lists every such change under **Breaking**.
 
-## 0.3.0 (not released yet)
+## 0.4.0 (2026-12-21)
+
+Run the application's `migrate` command after the update: the menu table gets the column `is_visible`, and the panel doesn't open without it.
+
+- Admin > Menu has a switch on each item. Switched off, the item and everything inside it leave the sidebar of every admin, administrators too, and a group whose items are all hidden goes with them. The switch saves at once. The page itself still opens for those who may open it: permissions protect it, not the switch.
+- `Menu.Hidden` holds the switch in code, and `admin:export-seed` keeps it. The column is the one of the PHP edition's 2.1.0, so both editions can share a database.
+- Fixed: the sidebar of the light template marks the page you are on, and the page behind an open dialog is darkened. The styles of both were missing from the built stylesheet.
+
+## 0.3.0 (2026-12-20)
 
 - Every page shows a user manual under its content: what the page is for, the pages to fill in before it (such as the permissions before the roles), and its numbered steps. The button "Show the steps on the page" puts each step's number on its part of the page, and a link opens the full manual with pictures on super-admin.org.
 - The manuals are in English and Bangla. Admin > Panel settings chooses the language (English, Bangla, or both), hides every manual, or hides the manual of chosen pages. `ADMIN_MANUAL` and `ADMIN_MANUAL_LANGUAGE` set the defaults.
