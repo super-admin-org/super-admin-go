@@ -51,6 +51,19 @@ func readInput[I any](r *web.Request, form *Form[I]) (I, error) {
 	return input, nil
 }
 
+// passwordNames returns the password inputs of the form, which the session
+// doesn't keep after a mistake.
+func (f *Form[T]) passwordNames() []string {
+	var names []string
+	for _, ff := range f.fields {
+		if ff.field != nil && ff.input == "password" {
+			names = append(names, ff.name, ff.name+"_confirmation")
+		}
+	}
+
+	return names
+}
+
 // secretNames returns the inputs of the form that the operation log leaves
 // out.
 func (f *Form[T]) secretNames() []string {
@@ -128,6 +141,8 @@ func (p *pageOfForm[I]) check(cfg Config) (err error) {
 
 func (p *pageOfForm[I]) secretInputs() []string { return p.form.secretNames() }
 
+func (p *pageOfForm[I]) passwordInputs() []string { return p.form.passwordNames() }
+
 func (p *pageOfForm[I]) routes(route *routing.Router) {
 	route.Get("/"+p.slug, p.show).Name(p.slug + ".index")
 	route.Post("/"+p.slug, p.send).Name(p.slug + ".store")
@@ -199,6 +214,7 @@ type FormStep interface {
 	// load returns the step's input that the session keeps.
 	load(r *web.Request, key string) (any, bool)
 	secretNames() []string
+	passwordNames() []string
 }
 
 // Step returns a step of NewSteps: its key, which the step's URL has, its
@@ -246,6 +262,8 @@ func (s *formStep[I]) load(r *web.Request, key string) (any, bool) {
 }
 
 func (s *formStep[I]) secretNames() []string { return s.form.secretNames() }
+
+func (s *formStep[I]) passwordNames() []string { return s.form.passwordNames() }
 
 // Steps holds the inputs of the steps of NewSteps. Read one with StepInput.
 type Steps struct{ inputs map[string]any }
@@ -320,6 +338,15 @@ func (p *stepsPage) check(cfg Config) error {
 	}
 
 	return nil
+}
+
+func (p *stepsPage) passwordInputs() []string {
+	var names []string
+	for _, step := range p.steps {
+		names = append(names, step.passwordNames()...)
+	}
+
+	return names
 }
 
 func (p *stepsPage) secretInputs() []string {

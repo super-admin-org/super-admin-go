@@ -281,9 +281,9 @@ func (res *ResourceOf[T]) move(r *web.Request, item *T, c *Column[T]) *web.Respo
 	}
 	column := c.field.Column
 	current := reflect.ValueOf(item).Elem().FieldByIndex(c.field.Index).Int()
-	query := model.Query[T]().WhereGt(column, current).OrderBy(column)
+	query := Owned(r, model.Query[T]()).WhereGt(column, current).OrderBy(column)
 	if in.Move == "up" {
-		query = model.Query[T]().WhereLt(column, current).OrderByDesc(column)
+		query = Owned(r, model.Query[T]()).WhereLt(column, current).OrderByDesc(column)
 	}
 	err := db.Transaction(r, func(ctx context.Context) error {
 		other, err := query.OrderBy(res.grid.idColumn).First(ctx)

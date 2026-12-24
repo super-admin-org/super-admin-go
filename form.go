@@ -369,6 +369,9 @@ func relatedRows(t reflect.Type, keyColumn, label string) (field, func(ctx conte
 			names = append(names, name.Column)
 		}
 		query := db.Table(tableNameOf(t)).Select(names...)
+		if column, owners, limited := ownersOf(ctx, t); limited {
+			query = query.WhereIn(column, owners)
+		}
 		if err := query.OrderBy(name.Column).OrderBy(key.Column).GetInto(ctx, found.Interface()); err != nil {
 			return nil, err
 		}

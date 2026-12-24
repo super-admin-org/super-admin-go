@@ -80,7 +80,9 @@ func (m Menu) visibleTo(user *User) bool {
 		slugs[i] = role.Slug
 	}
 
-	return (len(slugs) == 0 || user.InRoles(slugs...) || user.IsAdministrator()) &&
+	inherits := user != nil && slices.ContainsFunc(user.inherited.roles, func(slug string) bool { return slices.Contains(slugs, slug) })
+
+	return (len(slugs) == 0 || inherits || user.InRoles(slugs...) || user.IsAdministrator()) &&
 		(deref(m.Permission) == "" || user.Can(*m.Permission))
 }
 
@@ -369,7 +371,7 @@ func menuFields(ctx context.Context, item *Menu) ([]formField, error) {
 	if err != nil {
 		return nil, err
 	}
-	roles, err := roleOptions(ctx)
+	roles, err := roleOptions(ctx, func(Role) bool { return true })
 	if err != nil {
 		return nil, err
 	}
@@ -483,9 +485,8 @@ func saveMenu(r *web.Request, item *Menu) error {
 		}); err != nil {
 			return err
 		}
-		_, err := model.Sync(ctx, item, "roles", form.Roles)
 
-		return err
+		return syncIDs(ctx, item, "roles", form.Roles)
 	})
 }
 
@@ -500,7 +501,7 @@ func removeMenu(ctx context.Context, item *Menu) error {
 		if slices.ContainsFunc(kept, func(k Menu) bool { return k.ID == row.ID }) {
 			continue
 		}
-		if err := unlink(ctx, row.ID, map[string]string{"admin_role_menu": "menu_id"}); err != nil {
+		if err := cleanMenu(ctx, &row); err != nil {
 			return err
 		}
 		if err := model.Delete(ctx, &row); err != nil {
@@ -511,6 +512,10 @@ func removeMenu(ctx context.Context, item *Menu) error {
 	return nil
 }
 
+func cleanMenu(ctx context.Context, item *Menu) error {
+	return unlink[Menu](ctx, item.ID, map[string]string{"admin_role_menu": "menu_id"})
+}
+
 // panelMenu is the Admin group's items.
 func (a *Admin) panelMenu() []Menu {
 	items := []Menu{
@@ -519,6 +524,7 @@ func (a *Admin) panelMenu() []Menu {
 		{Title: "Permission", Icon: "icon-ban", URI: ptr("auth/permissions")},
 		{Title: "Menu", Icon: "icon-bars", URI: ptr("auth/menu")},
 		{Title: "Operation log", Icon: "icon-history", URI: ptr("auth/logs")},
+		{Title: "Change history", Icon: "icon-undo", URI: ptr("auth/history")},
 		{Title: "Templates", Icon: "icon-palette", URI: ptr("auth/templates")},
 		{Title: "Panel settings", Icon: "icon-sliders-h", URI: ptr("auth/panel")},
 	}

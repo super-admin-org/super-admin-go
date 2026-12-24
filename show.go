@@ -138,7 +138,7 @@ func (s *Show[T]) One[R any](relation, title string, build func(s *Show[R])) {
 
 	name := db.ColumnName(relation)
 	s.panels = append(s.panels, showPanel[T]{relation, related.disks(), func(r *web.Request, item *T) (template.HTML, error) {
-		rows, err := model.Related[R](item, name).With(related.grid.relation...).Limit(1).Get(r)
+		rows, err := Owned(r, model.Related[R](item, name)).With(related.grid.relation...).Limit(1).Get(r)
 		if err != nil {
 			return "", err
 		}
@@ -180,7 +180,7 @@ func (s *Show[T]) Many[R any](relation, title string, build func(g *Grid[R])) {
 
 	name := db.ColumnName(relation)
 	s.panels = append(s.panels, showPanel[T]{relation, g.disks(), func(r *web.Request, item *T) (template.HTML, error) {
-		query := model.Related[R](item, name).With(g.relation...)
+		query := Owned(r, model.Related[R](item, name)).With(g.relation...)
 		if g.query != nil {
 			query = query.Scope(g.query)
 		}
@@ -455,7 +455,7 @@ func (s *Show[T]) renderPanels(r *web.Request, item *T) ([]template.HTML, error)
 
 // show is the detail page.
 func (res *ResourceOf[T]) show(r *web.Request) *web.Response {
-	item, err := model.FromRoute[T](r, "id")
+	item, err := fromRoute[T](r, r)
 	if relations := res.detail.grid.relation; err == nil && len(relations) > 0 {
 		err = model.Load(r, &item, relations...)
 	}

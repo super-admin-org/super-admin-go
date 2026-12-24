@@ -161,7 +161,7 @@ func TestAFormPageSendsItsInput(t *testing.T) {
 	}
 	rows := logRows(t, client)
 	post := rows[slices.IndexFunc(rows, func(row admin.OperationLog) bool { return row.Method == "POST" && strings.Contains(row.Input, `"Hi"`) })]
-	if strings.Contains(post.Input, "t0p") || !strings.Contains(post.Input, `"token":"*****"`) {
+	if strings.Contains(post.Input, "t0p") || !strings.Contains(post.Input, `"token":"*****-filtered-out-*****"`) {
 		t.Errorf("the log has %s", post.Input)
 	}
 

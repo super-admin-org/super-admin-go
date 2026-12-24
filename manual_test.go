@@ -12,7 +12,9 @@ import (
 )
 
 func TestPagesShowTheirManualInEnglish(t *testing.T) {
-	client := signedInPanel(t)
+	client := newPanel(t, nil, laraveltest.Env(map[string]string{"ADMIN_MANUAL_PROJECT": "show"}))
+	createAdministrator(t, client)
+	logIn(client, "root")
 
 	client.Get("/admin").AssertOK().
 		AssertSeeHTML(`id="page-manual"`).AssertSeeHTML(`data-manual-open`).
@@ -113,7 +115,7 @@ func TestTheApplicationWritesItsOwnManual(t *testing.T) {
 		Needs:   []admin.ManualNeed{{Page: "auth/users", English: "Somebody runs it."}},
 		Docs:    "https://example.com/events",
 	})
-	client := newPanelWith(t, laravel.Options{Packages: []laravel.Package{panel}})
+	client := newPanelWith(t, laravel.Options{Packages: []laravel.Package{panel}}, laraveltest.Env(map[string]string{"ADMIN_MANUAL_PROJECT": "show"}))
 	createAdministrator(t, client)
 	logIn(client, "root")
 
@@ -124,6 +126,29 @@ func TestTheApplicationWritesItsOwnManual(t *testing.T) {
 	// The other pages of the resource keep the generic manuals.
 	client.Get("/admin/events/create").AssertOK().AssertSee("Add a row to Events, or change one.")
 	client.Get("/admin/auth/panel").AssertOK().AssertSee("Our events")
+}
+
+func TestTheTwoGroupsOfManualsHaveTheirOwnSwitch(t *testing.T) {
+	client := signedInPanel(t)
+	const path = "/admin/auth/panel"
+
+	// The application's pages have no manual until the owner wants one.
+	client.Get("/admin/events").AssertOK().AssertDontSeeHTML(`id="page-manual"`)
+	client.Get("/admin/auth/users").AssertOK().AssertSeeHTML(`id="page-manual"`)
+	client.Get("/admin").AssertOK().AssertSeeHTML(`id="page-manual"`)
+
+	client.Put(path, url.Values{"manual_super_admin": {"hide"}, "manual_project": {"show"}}).AssertRedirect(path)
+	if own, project := settingOf(t, client, "manual_super_admin"), settingOf(t, client, "manual_project"); own != "0" || project != "1" {
+		t.Errorf("the settings are %q and %q", own, project)
+	}
+	client.Get("/admin/events").AssertOK().AssertSeeHTML(`id="page-manual"`)
+	client.Get("/admin/auth/users").AssertOK().AssertDontSeeHTML(`id="page-manual"`)
+	client.From(path).Put(path, url.Values{"manual_project": {"maybe"}}).AssertRedirectBackWithErrors("manual_project")
+
+	client.Command("admin:manual --super-admin=show --project=hide").AssertSuccessful()
+	client.Get("/admin/events").AssertOK().AssertDontSeeHTML(`id="page-manual"`)
+	client.Get("/admin/auth/users").AssertOK().AssertSeeHTML(`id="page-manual"`)
+	client.Command("admin:manual --project=on").AssertFailed()
 }
 
 func TestTheManualLinksOnlyToPagesTheAdminMayOpen(t *testing.T) {

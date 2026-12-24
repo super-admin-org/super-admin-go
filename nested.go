@@ -40,6 +40,10 @@ type nestedPart interface {
 	// save writes for a HasMany.
 	convert(bound reflect.Value, parent reflect.Value) (reflect.Value, []nestedRow, error)
 	save(ctx context.Context, parent reflect.Value, rows []nestedRow) error
+	// limit takes the rows that the signed-in admin doesn't reach out of the
+	// loaded outer row, and tracks are the models that the form writes.
+	limit(ctx context.Context, parent reflect.Value)
+	tracks() []Tracked
 }
 
 // nestedRow is one row that a HasMany writes: its ID, or "" for a new row, and
@@ -537,6 +541,9 @@ func (n *nestedForm[C]) save(ctx context.Context, parent reflect.Value, rows []n
 			var item C
 			n.set(&item, row)
 			reflect.ValueOf(&item).Elem().FieldByIndex(n.foreignKey.Index).Set(owner)
+			if err := own(ctx, &item, true); err != nil {
+				return err
+			}
 			if err := model.Create(ctx, &item); err != nil {
 				return err
 			}
@@ -554,6 +561,9 @@ func (n *nestedForm[C]) save(ctx context.Context, parent reflect.Value, rows []n
 		if err := model.Update(ctx, item, values); err != nil {
 			return err
 		}
+		if err := own(ctx, item, false); err != nil {
+			return err
+		}
 	}
 	for _, item := range stored {
 		if err := model.Delete(ctx, item); err != nil {
@@ -562,6 +572,15 @@ func (n *nestedForm[C]) save(ctx context.Context, parent reflect.Value, rows []n
 	}
 
 	return nil
+}
+
+func (n *nestedForm[C]) limit(ctx context.Context, parent reflect.Value) {
+	if n.mode != "hasmany" {
+		return
+	}
+	rows := parent.Elem().FieldByIndex(n.index)
+	reached := slices.DeleteFunc(slices.Clone(rows.Interface().([]C)), func(item C) bool { return !reaches(ctx, &item) })
+	rows.Set(reflect.ValueOf(reached))
 }
 
 // ownerKey converts the key of the outer row to the type of the foreign key.

@@ -95,9 +95,10 @@ func newPanelWith(t *testing.T, options laravel.Options, with ...laraveltest.Opt
 	}
 	if options.Configure == nil {
 		// Uploads go to a folder that is deleted after the test.
-		uploads := t.TempDir()
+		uploads, private := t.TempDir(), t.TempDir()
 		options.Configure = func(cfg *config.Config, _ *config.Env) {
 			cfg.Filesystems.Disks["public"] = config.LocalDisk{Root: uploads, Mount: "/storage", Public: true}
+			cfg.Filesystems.Disks["local"] = config.LocalDisk{Root: private}
 		}
 	}
 	options.Drivers = []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver}

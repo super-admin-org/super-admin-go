@@ -81,6 +81,7 @@ type gridAction[T any] interface {
 	run(r *web.Request, rows []T) (string, error)
 	then(ctx context.Context, rows []T) string
 	secretNames() []string
+	passwordNames() []string
 }
 
 type actionAbout struct {
@@ -130,6 +131,14 @@ func (a *boundAction[T, I]) then(ctx context.Context, rows []T) string {
 	}
 
 	return a.Then(ctx, rows)
+}
+
+func (a *boundAction[T, I]) passwordNames() []string {
+	if a.form == nil {
+		return nil
+	}
+
+	return a.form.passwordNames()
 }
 
 func (a *boundAction[T, I]) secretNames() []string {
@@ -241,7 +250,7 @@ func (res *ResourceOf[T]) act(r *web.Request) *web.Response {
 		if err != nil || len(ids) == 0 || a.about().kind == "row" && len(ids) > 1 {
 			return web.Invalid("ids", "Select the rows first.")
 		}
-		if rows, err = whereAny(model.Query[T]().With(res.grid.relation...), res.grid.idColumn, ids).Get(r); err != nil {
+		if rows, err = whereAny(Owned(r, model.Query[T]()).With(res.grid.relation...), res.grid.idColumn, ids).Get(r); err != nil {
 			return web.Fail(err)
 		}
 		if len(rows) == 0 {

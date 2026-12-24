@@ -65,6 +65,9 @@ func (a *Admin) authenticate(r *web.Request, next web.Next) *web.Response {
 	if err := model.Load(r, user, "roles.permissions", "permissions"); err != nil {
 		return web.Fail(err)
 	}
+	if err := a.place(r, user); err != nil {
+		return web.Fail(err)
+	}
 
 	return next(r.WithContext(context.WithValue(r.Context(), userKey{}, user)))
 }

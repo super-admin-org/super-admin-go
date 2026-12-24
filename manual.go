@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
@@ -72,6 +73,9 @@ const (
 	manualSetting         = "manual"
 	manualLanguageSetting = "manual_language"
 	manualHiddenSetting   = "manual_hidden"
+	// The PHP edition's keys, with "1" for show and "0" for hide.
+	manualSuperAdminSetting = "manual_super_admin"
+	manualProjectSetting    = "manual_project"
 )
 
 var (
@@ -92,7 +96,29 @@ var (
 			{Value: "both", Label: "Both: English, then Bangla"},
 		},
 	}
+	manualSuperAdminChoice = choice{
+		key: manualSuperAdminSetting, label: "Manuals of the panel's own pages",
+		help: "Users, roles, menu, logs, settings, and the pages of extensions.",
+		options: []Option{
+			{Value: "show", Label: "Show"},
+			{Value: "hide", Label: "Hide"},
+		},
+	}
+	manualProjectChoice = choice{
+		key: manualProjectSetting, label: "Manuals of the application's pages",
+		help: "The resources and pages that the application added.",
+		options: []Option{
+			{Value: "show", Label: "Show"},
+			{Value: "hide", Label: "Hide"},
+		},
+	}
 )
+
+// storedSwitch is the stored value of a choice between show and hide.
+func storedSwitch(value string) string { return map[string]string{"show": "1", "hide": "0"}[value] }
+
+// readSwitch is the opposite of storedSwitch.
+func readSwitch(stored string) string { return map[string]string{"1": "show", "0": "hide"}[stored] }
 
 // Manual sets the manual of a page of the panel, in place of the one the
 // panel has. page is the page's path in the panel, as in its link, except
@@ -114,6 +140,8 @@ func (e *Registrar) Manual(page string, m Manual) {
 type pageManual struct {
 	page   string
 	manual Manual
+	// project is whether the page is the application's, not the panel's.
+	project bool
 }
 
 // manualPage returns the key of a page's manual from its route's URI.
@@ -156,12 +184,28 @@ func (res *ResourceOf[T]) manualPages() (tree, readOnly bool) { return res.tree 
 func (a *Admin) collectManuals() {
 	a.manuals = nil
 	a.manualIndex = map[string]int{}
+	// The pages of the panel come first in the settings.
+	defer func() {
+		slices.SortStableFunc(a.manuals, func(x, y pageManual) int {
+			switch {
+			case x.project == y.project:
+				return 0
+			case y.project:
+				return -1
+			}
+
+			return 1
+		})
+		for i, m := range a.manuals {
+			a.manualIndex[m.page] = i
+		}
+	}()
 	add := func(page string, m Manual) {
 		if _, ok := a.manualIndex[page]; ok {
 			return
 		}
 		a.manualIndex[page] = len(a.manuals)
-		a.manuals = append(a.manuals, pageManual{page: page, manual: m})
+		a.manuals = append(a.manuals, pageManual{page: page, manual: m, project: !a.panelsOwn(page)})
 	}
 	for _, own := range a.ownManuals {
 		add(own.page, own.manual)
@@ -196,6 +240,21 @@ func (a *Admin) collectManuals() {
 			a.manuals[i].manual.Title = a.manuals[i].page
 		}
 	}
+}
+
+// panelsOwn reports whether a page belongs to the panel or to an extension.
+func (a *Admin) panelsOwn(page string) bool {
+	if page == "dashboard" || strings.HasPrefix(page, "auth/") {
+		return true
+	}
+	for _, e := range a.installed {
+		if slices.ContainsFunc(e.manuals, func(m pageManual) bool { return m.page == page }) ||
+			slices.ContainsFunc(e.resources, func(res Resource) bool { return page == res.Slug() || strings.HasPrefix(page, res.Slug()+"/") }) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // manualOptions are the pages with a manual, for the Panel settings.
@@ -286,6 +345,13 @@ func (a *Admin) shownManual(ctx context.Context) *shownManual {
 	if show := settings[manualSetting]; show == "hide" || (show != "show" && a.cfg.Manual == "hide") {
 		return nil
 	}
+	group := cmp.Or(readSwitch(settings[manualSuperAdminSetting]), a.cfg.ManualSuperAdmin)
+	if a.manuals[at].project {
+		group = cmp.Or(readSwitch(settings[manualProjectSetting]), a.cfg.ManualProject)
+	}
+	if group == "hide" {
+		return nil
+	}
 	if slices.Contains(strings.Split(settings[manualHiddenSetting], ","), p.page) {
 		return nil
 	}
@@ -358,6 +424,8 @@ func (a *Admin) manualFields(settings map[string]string) []formField {
 	return []formField{
 		manualChoice.field(settings[manualSetting], a.cfg.Manual),
 		manualLanguageChoice.field(settings[manualLanguageSetting], a.cfg.ManualLanguage),
+		manualSuperAdminChoice.field(readSwitch(settings[manualSuperAdminSetting]), a.cfg.ManualSuperAdmin),
+		manualProjectChoice.field(readSwitch(settings[manualProjectSetting]), a.cfg.ManualProject),
 		{
 			Name: manualHiddenSetting, Label: "Pages without a manual", Input: "checkboxes",
 			Options: a.manualOptions(), Value: hidden,

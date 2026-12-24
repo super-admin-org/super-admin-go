@@ -155,6 +155,11 @@ func seedUser(ctx context.Context, out *console.Console) error {
 	if err := model.Create(ctx, &user); err != nil {
 		return err
 	}
+	// A new panel starts with the user hierarchy on. One that has accounts
+	// keeps working as it did.
+	if err := saveSetting(ctx, hierarchySwitches[0].key(), "1"); err != nil {
+		return err
+	}
 	role, err := model.Query[Role]().WhereEq("slug", administratorSlug).First(ctx)
 	if err == nil {
 		err = model.Attach(ctx, &user, "roles", role.ID)
@@ -168,7 +173,9 @@ func seedUser(ctx context.Context, out *console.Console) error {
 }
 
 // CreateUserCommand asks for a new admin account's details and creates it.
-type CreateUserCommand struct{}
+type CreateUserCommand struct {
+	admin *Admin
+}
 
 // Name returns the command's name.
 func (*CreateUserCommand) Name() string { return "admin:create-user" }
@@ -177,7 +184,7 @@ func (*CreateUserCommand) Name() string { return "admin:create-user" }
 func (*CreateUserCommand) Description() string { return "Create an admin account" }
 
 // Run asks for the account's details and creates it with its roles.
-func (*CreateUserCommand) Run(ctx context.Context, out *console.Console) error {
+func (c *CreateUserCommand) Run(ctx context.Context, out *console.Console) error {
 	if err := requireTables(ctx); err != nil {
 		return err
 	}
@@ -211,7 +218,12 @@ func (*CreateUserCommand) Run(ctx context.Context, out *console.Console) error {
 	}
 
 	err = db.Transaction(ctx, func(ctx context.Context) error {
-		user := User{Username: username, Password: password, Name: name}
+		// The account goes below the one at the top of the user hierarchy.
+		parent, err := c.admin.rootAccount(ctx)
+		if err != nil {
+			return err
+		}
+		user := User{Username: username, Password: password, Name: name, ParentID: parent}
 		if err := model.Create(ctx, &user); err != nil {
 			return err
 		}

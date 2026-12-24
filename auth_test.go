@@ -120,7 +120,7 @@ func TestInstallSeedsTheAccountRolePermissionsAndMenu(t *testing.T) {
 		AssertDatabaseCount("admin_permissions", 5).
 		AssertDatabaseCount("admin_role_users", 1).
 		AssertDatabaseCount("admin_role_permissions", 1).
-		AssertDatabaseCount("admin_menu", 10).
+		AssertDatabaseCount("admin_menu", 11).
 		AssertDatabaseCount("admin_role_menu", 1)
 
 	user, err := model.Query[admin.User]().With("roles.permissions").First(client.Context())

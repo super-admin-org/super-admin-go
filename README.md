@@ -13,7 +13,9 @@ It is the Go edition of [super-admin-org/super-admin](https://github.com/super-a
 - **Forms:** 19 inputs, such as selects, switches, dates, relationships, and file and image uploads, with your own validation rules.
 - **Detail pages, dashboard and your own pages:** related rows, boxes, numbers, tables, tabs and alerts.
 - **Admin accounts:** separate from your application's users, with roles, permissions, a menu per role, "Remember me" and two-factor login.
+- **User hierarchy:** every admin has a parent. Permissions and list rows flow up, never down, and nobody grants more than they have.
 - **Operation log:** what each admin did, without passwords and other secrets.
+- **Change history:** the values before and after of every change in the panel. Roll back one change, or a whole request.
 - **Templates and extensions:** change the look, or add pages from a package. A log viewer and a page of scheduled tasks are included.
 - **One binary:** views, styles, scripts and icons are embedded. Your application needs no Node.js.
 - **User manual:** every page explains its steps under its content, in English, Bangla or both, and links to the [full manual with pictures](https://super-admin.org/go/manual/).

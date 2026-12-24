@@ -81,7 +81,7 @@ func (c *fileChange) store(ctx context.Context) (err error) {
 
 // undo deletes the new file, for when the row wasn't saved. The request may
 // have been canceled by then.
-func (c *fileChange) undo(ctx context.Context) { deleteFile(ctx, c.disk, c.stored) }
+func (c *fileChange) undo(ctx context.Context) { discardFile(ctx, c.disk, c.stored) }
 
 // filesChange is what a request does to the files of a list column.
 type filesChange struct {
@@ -114,7 +114,7 @@ func (c *filesChange) paths() []string { return append(slices.Clone(c.kept), c.s
 
 func (c *filesChange) undo(ctx context.Context) {
 	for _, stored := range c.stored {
-		deleteFile(ctx, c.disk, stored)
+		discardFile(ctx, c.disk, stored)
 	}
 }
 
@@ -144,9 +144,17 @@ func removeUnused[T any](ctx context.Context, disk, column, stored string) {
 	}
 }
 
-// deleteFile deletes a file. A failure only leaves a file behind, so it is
-// logged and the request goes on.
+// deleteFile deletes a file that a row had. With the change history, it goes to
+// the trash.
 func deleteFile(ctx context.Context, disk, stored string) {
+	if stored != "" && !isLink(stored) && !trashFile(ctx, disk, stored) {
+		discardFile(ctx, disk, stored)
+	}
+}
+
+// discardFile deletes a file for good. A failure only leaves a file behind, so
+// it is logged and the request goes on.
+func discardFile(ctx context.Context, disk, stored string) {
 	if stored == "" || isLink(stored) {
 		return
 	}

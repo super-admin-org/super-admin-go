@@ -81,7 +81,7 @@ func TestTheLogLeavesSecretsOut(t *testing.T) {
 		if strings.Contains(row.Input, "hunter2") || strings.Contains(row.Input, "123456") {
 			t.Errorf("the log has a secret: %s", row.Input)
 		}
-		filtered += strings.Count(row.Input, "*****")
+		filtered += strings.Count(row.Input, "*****-filtered-out-*****")
 	}
 	if filtered != 5 {
 		t.Errorf("%d inputs were filtered, want 5", filtered)
@@ -322,7 +322,7 @@ func TestTheMenuCommandAddsWhatIsMissing(t *testing.T) {
 	client.Command("admin:menu").AssertSuccessful().AssertErrorOutputContains("Added to the menu: Events, Operation log, Panel settings.")
 	client.AssertDatabaseHas("admin_menu", db.Values{"uri": "auth/logs", "parent_id": group}).
 		AssertDatabaseHas("admin_menu", db.Values{"uri": "events", "parent_id": 0}).
-		AssertDatabaseCount("admin_menu", 10)
+		AssertDatabaseCount("admin_menu", 11)
 }
 
 func TestTheLogKnowsTheFormsPasswordsAndUploads(t *testing.T) {

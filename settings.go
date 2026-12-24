@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"uuid"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -44,11 +45,20 @@ type panel struct {
 	page string
 	// settings loads admin_settings once for each request.
 	settings func() (map[string]string, error)
+	// limited is whether the signed-in admin reaches only the rows of owners.
+	limited bool
+	owners  []int64
+	// request, ip and batch are what the change history keeps of the request.
+	request string
+	ip      string
+	batch   func() string
 }
 
 // prepare gives the request its panel.
 func (a *Admin) prepare(r *web.Request, next web.Next) *web.Response {
 	p := &panel{admin: a, page: manualPage(r.Route().URI, a.cfg.Prefix)}
+	p.request, p.ip = r.Method+" "+strings.Trim(r.URL.Path, "/"), r.IP()
+	p.batch = sync.OnceValue(func() string { return uuid.New().String() })
 	ctx := context.WithValue(r.Context(), panelKey{}, p)
 	p.settings = sync.OnceValues(func() (map[string]string, error) { return loadSettings(ctx) })
 
@@ -79,9 +89,15 @@ func setting(ctx context.Context, key string) (string, error) {
 // saveSetting stores the value of a key, or forgets it when value is empty.
 func saveSetting(ctx context.Context, key, value string) error {
 	if value == "" {
-		_, err := model.Query[Setting]().WhereEq("key", key).Delete(ctx)
+		stored, err := model.Query[Setting]().WhereEq("key", key).First(ctx)
+		if db.IsNotFound(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
 
-		return err
+		return model.Delete(ctx, &stored)
 	}
 	_, _, err := model.UpdateOrCreate[Setting](ctx, db.Values{"key": key}, db.Values{"value": value})
 
@@ -199,6 +215,8 @@ func (a *Admin) savePanel(r *web.Request) *web.Response {
 		OperationLog   string   `json:"operation_log"`
 		Manual         string   `json:"manual"`
 		ManualLanguage string   `json:"manual_language"`
+		SuperAdmin     string   `json:"manual_super_admin"`
+		Project        string   `json:"manual_project"`
 		ManualHidden   []string `json:"manual_hidden"`
 	}
 	if err := r.ValidateInto(&form,
@@ -207,6 +225,8 @@ func (a *Admin) savePanel(r *web.Request) *web.Response {
 		rule.Field(&form.OperationLog, rule.In(logChoice.values()...)),
 		rule.Field(&form.Manual, rule.In(manualChoice.values()...)),
 		rule.Field(&form.ManualLanguage, rule.In(manualLanguageChoice.values()...)),
+		rule.Field(&form.SuperAdmin, rule.In(manualSuperAdminChoice.values()...)),
+		rule.Field(&form.Project, rule.In(manualProjectChoice.values()...)),
 	); err != nil {
 		return web.Fail(err)
 	}
@@ -215,6 +235,7 @@ func (a *Admin) savePanel(r *web.Request) *web.Response {
 		for key, value := range map[string]string{
 			titleSetting: form.Title, twoFactorSetting: form.TwoFactor, logSetting: form.OperationLog,
 			manualSetting: form.Manual, manualLanguageSetting: form.ManualLanguage,
+			manualSuperAdminSetting: storedSwitch(form.SuperAdmin), manualProjectSetting: storedSwitch(form.Project),
 			manualHiddenSetting: a.keepPages(form.ManualHidden),
 		} {
 			if err := saveSetting(ctx, key, value); err != nil {

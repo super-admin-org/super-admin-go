@@ -169,7 +169,7 @@ type treeRow[T any] struct {
 
 // rows loads the rows of the tree, in order.
 func (t *Tree[T]) rows(ctx context.Context) ([]treeRow[T], error) {
-	q := model.Query[T]().With(t.relations...)
+	q := Owned(ctx, model.Query[T]()).With(t.relations...)
 	if t.query != nil {
 		q = t.query(q)
 	}

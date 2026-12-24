@@ -37,6 +37,7 @@ type Author struct {
 type Post struct {
 	ID          int64                      `json:"id"`
 	AuthorID    int64                      `json:"author_id"`
+	AdminUserID *int64                     `json:"admin_user_id"`
 	Title       string                     `json:"title"`
 	Body        string                     `json:"body"`
 	Status      string                     `json:"status"`
@@ -93,6 +94,7 @@ func options() laravel.Options {
 			{Name: "2026_12_16_000000_create_blog_tables", Run: createTables},
 			{Name: "2026_12_18_000000_create_categories_table", Run: createCategoriesTable},
 			{Name: "2026_12_19_000000_add_position_to_authors_table", Run: addPositionToAuthors},
+			{Name: "2026_12_24_000000_add_owner_to_posts_table", Run: addOwnerToPosts},
 		},
 		Seeders: []laravel.Seeder{{Name: "blog", Run: seed}},
 		Schedule: func(_ context.Context, s *schedule.Schedule) {
@@ -112,6 +114,9 @@ func posts() admin.Resource {
 	statuses := []admin.Option{admin.Choice("draft", "Draft"), admin.Choice("published", "Published")}
 
 	return admin.NewResource[Post]("posts", "Posts").
+		// While the user hierarchy is on, admins reach their own posts and those
+		// of the users below them.
+		OwnedBy("AdminUserID").
 		Grid(func(g *admin.Grid[Post]) {
 			g.Column("ID").Sortable()
 			// The admin renames a post in the list; the form's rules check it.
@@ -328,6 +333,12 @@ func authors() admin.Resource {
 			g.Column("CreatedAt", "Created")
 			g.Sortable("Position")
 		})
+}
+
+func addOwnerToPosts(ctx context.Context) error {
+	return schema.Alter(ctx, "posts", func(table *schema.Blueprint) {
+		table.BigInteger("admin_user_id").Nullable().Index()
+	})
 }
 
 func addPositionToAuthors(ctx context.Context) error {

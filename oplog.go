@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -35,7 +34,6 @@ type OperationLog struct {
 func (OperationLog) TableName() string { return "admin_operation_log" }
 
 const (
-	filteredOut = "*****"
 	// The table's column holds 64 KB on MySQL.
 	longestValue = 1000
 	longestInput = 60_000
@@ -92,61 +90,34 @@ func (a *Admin) loggedInput(r *web.Request) (string, error) {
 
 	// A code for two-factor login is a secret too, though a model's code isn't.
 	codes := strings.HasPrefix(r.URL.Path, a.url("auth/two-factor"))
-	var clean func(name string, value any) any
-	clean = func(name string, value any) any {
-		if value != nil && value != "" && (a.secretInput(name) || codes && name == "code") {
-			return filteredOut
-		}
-		switch value := value.(type) {
-		case string:
-			return shorten(value, longestValue)
-		case []string:
-			return cleanList(value, func(v string) any { return clean(name, v) })
-		case []any:
-			return cleanList(value, func(v any) any { return clean(name, v) })
-		case map[string]any:
-			cleaned := make(map[string]any, len(value))
-			for key, v := range value {
-				cleaned[key] = clean(key, v)
-			}
-
-			return cleaned
-		}
-
-		return value
-	}
-
-	var text bytes.Buffer
-	encoder := json.NewEncoder(&text)
-	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(clean("", input)); err != nil {
+	text, err := encodeJSON(shortenAll(a.redact("", input, codes)))
+	if err != nil {
 		return "", err
 	}
-	if text.Len() > longestInput {
+	if len(text) > longestInput {
 		return `{"_":"The input was too long for the log."}`, nil
 	}
 
-	return strings.TrimSpace(text.String()), nil
+	return text, nil
 }
 
-func cleanList[T any](values []T, clean func(v T) any) []any {
-	cleaned := make([]any, len(values))
-	for i, value := range values {
-		cleaned[i] = clean(value)
+// shortenAll cuts the long texts in a value, at any depth.
+func shortenAll(value any) any {
+	switch value := value.(type) {
+	case string:
+		return shorten(value, longestValue)
+	case []any:
+		return cleanList(value, shortenAll)
+	case map[string]any:
+		cut := make(map[string]any, len(value))
+		for key, v := range value {
+			cut[key] = shortenAll(v)
+		}
+
+		return cut
 	}
 
-	return cleaned
-}
-
-// secretInput reports whether an input holds a secret: one whose name says so,
-// a password input, or a field that is left out of JSON.
-func (a *Admin) secretInput(name string) bool {
-	name = strings.ToLower(name)
-
-	return a.secrets[strings.TrimSuffix(name, "[]")] || slices.ContainsFunc(
-		[]string{"password", "passwd", "secret", "token", "api_key", "apikey", "recovery_code"},
-		func(word string) bool { return strings.Contains(name, word) },
-	)
+	return value
 }
 
 // storable removes what a text column of PostgreSQL refuses.

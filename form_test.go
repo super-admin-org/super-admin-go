@@ -165,6 +165,7 @@ func productForm(f *admin.Form[Product]) {
 type shop struct {
 	*laraveltest.Client
 	uploads  string
+	private  string
 	ada      Speaker
 	tools    Category
 	toys     Category
@@ -178,12 +179,13 @@ type shop struct {
 func openShop(t *testing.T, build func(f *admin.Form[Product])) *shop {
 	t.Helper()
 
-	s := &shop{uploads: t.TempDir()}
+	s := &shop{uploads: t.TempDir(), private: t.TempDir()}
 	s.resource = admin.NewResource[Product]("products", "Products").Columns("ID", "Name", "Price", "Released", "Colors").Form(build)
 	s.Client = newPanelWith(t, laravel.Options{
 		Packages: []laravel.Package{admin.New(s.resource)},
 		Configure: func(cfg *config.Config, _ *config.Env) {
 			cfg.Filesystems.Disks["public"] = config.LocalDisk{Root: s.uploads, Mount: "/storage", Public: true}
+			cfg.Filesystems.Disks["local"] = config.LocalDisk{Root: s.private}
 		},
 	})
 	createAdministrator(t, s.Client)
@@ -579,6 +581,7 @@ func TestAnUploadOnAPrivateDiskGetsASignedLink(t *testing.T) {
 			}))},
 		Configure: func(cfg *config.Config, _ *config.Env) {
 			cfg.Filesystems.Disks["vault"] = config.LocalDisk{Root: private, Mount: "/vault"}
+			cfg.Filesystems.Disks["local"] = config.LocalDisk{Root: private}
 		},
 	})
 	createAdministrator(t, client)

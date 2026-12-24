@@ -64,6 +64,14 @@ type ResourceOf[T any] struct {
 
 	// tree shows the rows as a tree on the list page, and is nil without one.
 	tree *Tree[T]
+
+	// ownerName is the field of OwnedBy, and ownerField what check found.
+	ownerName  string
+	ownerField *field
+	// untracked leaves the changes out of the history.
+	untracked bool
+	// keepRows is whether the rows can't be selected and deleted.
+	keepRows bool
 }
 
 // NewResource returns the pages for model T under /admin/<slug>. Without
@@ -121,6 +129,15 @@ func (res *ResourceOf[T]) Title() string { return res.title }
 
 func (res *ResourceOf[T]) routeName() string { return cmp.Or(res.name, res.slug) }
 
+func (res *ResourceOf[T]) passwordInputs() []string {
+	names := res.form.passwordNames()
+	for _, a := range res.grid.actions {
+		names = append(names, a.passwordNames()...)
+	}
+
+	return names
+}
+
 func (res *ResourceOf[T]) secretInputs() []string {
 	names := res.form.secretNames()
 	for _, a := range res.grid.actions {
@@ -158,6 +175,13 @@ func (res *ResourceOf[T]) check(cfg Config) error {
 		return fmt.Errorf("resource %q: %w", res.slug, err)
 	}
 
+	if res.ownerName != "" {
+		i := slices.IndexFunc(all, func(f field) bool { return f.Name == res.ownerName })
+		if i < 0 || !all[i].whole() {
+			return fmt.Errorf("resource %q: OwnedBy needs a whole number field that holds the ID of an admin, and %q isn't one", res.slug, res.ownerName)
+		}
+		res.ownerField = &all[i]
+	}
 	if err := res.buildGrid(all, cfg.UploadDisk); err != nil {
 		return fmt.Errorf("resource %q grid: %w", res.slug, err)
 	}
@@ -313,7 +337,7 @@ func (res *ResourceOf[T]) routes(route *routing.Router) {
 }
 
 func (res *ResourceOf[T]) count(ctx context.Context) (int, error) {
-	return model.Query[T]().Count(ctx)
+	return Owned(ctx, model.Query[T]()).Count(ctx)
 }
 
 func (res *ResourceOf[T]) create(r *web.Request) *web.Response { return res.page(r, nil) }
@@ -329,9 +353,14 @@ func (res *ResourceOf[T]) edit(r *web.Request) *web.Response {
 
 // find loads the row of the request with the relationships the form shows.
 func (res *ResourceOf[T]) find(r *web.Request) (T, error) {
-	item, err := model.FromRoute[T](r, "id")
+	item, err := fromRoute[T](r, r)
 	if relations := res.form.relations(); err == nil && len(relations) > 0 {
 		err = model.Load(r, &item, relations...)
+	}
+	for _, ff := range res.form.fields {
+		if err == nil && ff.nest != nil {
+			ff.nest.limit(r, reflect.ValueOf(&item))
+		}
 	}
 
 	return item, err
@@ -423,7 +452,7 @@ func (res *ResourceOf[T]) save(r *web.Request, item *T, in *submission, creating
 }
 
 func (res *ResourceOf[T]) destroy(r *web.Request) *web.Response {
-	item, err := model.FromRoute[T](r, "id")
+	item, err := fromRoute[T](r, r)
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -76,7 +76,7 @@ func RestoreTables(ctx context.Context, t Tables) error {
 		if t.Users != nil {
 			users := slices.Clone(t.Users)
 			for i := range users {
-				users[i].Roles, users[i].Permissions = nil, nil
+				users[i].Roles, users[i].Permissions, users[i].Parent = nil, nil, nil
 			}
 			if err := createAll(ctx, users); err != nil {
 				return err
@@ -285,7 +285,11 @@ func seedSource(pkg, name string, t Tables, users bool) string {
 	}
 	b.WriteString("\t},\n\tRoles: []admin.Role{\n")
 	for _, r := range t.Roles {
-		fmt.Fprintf(&b, "\t\t{ID: %d, Name: %q, Slug: %q},\n", r.ID, r.Name, r.Slug)
+		fmt.Fprintf(&b, "\t\t{ID: %d, Name: %q, Slug: %q", r.ID, r.Name, r.Slug)
+		if r.Level != 0 {
+			fmt.Fprintf(&b, ", Level: %d", r.Level)
+		}
+		b.WriteString("},\n")
 	}
 	b.WriteString("\t},\n\tMenu: []admin.Menu{\n")
 	for _, m := range t.Menu {
@@ -305,6 +309,17 @@ func seedSource(pkg, name string, t Tables, users bool) string {
 		for _, u := range t.Users {
 			fmt.Fprintf(&b, "\t\t{ID: %d, Username: %q, Password: %q, Name: %q", u.ID, u.Username, u.Password, u.Name)
 			text("Avatar", u.Avatar)
+			if u.ParentID != nil {
+				fmt.Fprintf(&b, ", ParentID: new(int64(%d))", *u.ParentID)
+			}
+			for _, own := range []struct {
+				field string
+				value *bool
+			}{{"InheritPermissions", u.InheritPermissions}, {"InheritRows", u.InheritRows}, {"LimitUsers", u.LimitUsers}} {
+				if own.value != nil {
+					fmt.Fprintf(&b, ", %s: new(%t)", own.field, *own.value)
+				}
+			}
 			b.WriteString("},\n")
 		}
 		b.WriteString("\t},\n")
@@ -372,9 +387,10 @@ func adminCommands(a *Admin) []laravel.Command {
 
 	return []laravel.Command{
 		&AdminCommand{},
-		&InstallCommand{admin: a}, &CreateUserCommand{}, &ResetPasswordCommand{},
+		&InstallCommand{admin: a}, &CreateUserCommand{admin: a}, &ResetPasswordCommand{},
 		&MenuCommand{admin: a}, &PermissionsCommand{admin: a}, &ImportCommand{admin: a},
 		&TemplateCommand{admin: a}, &TwoFactorCommand{admin: a},
+		&HierarchyCommand{admin: a}, &HistoryCommand{admin: a}, &ManualCommand{admin: a}, &RedactLogCommand{admin: a},
 		&MakeCommand{base: base}, &ActionCommand{base: base}, &FormCommand{base: base},
 		&ExtendCommand{base: base}, &ExportSeedCommand{base: base},
 	}

@@ -128,6 +128,7 @@ func openVenues(t *testing.T) *venues {
 	v.Client = newPanelWith(t, laravel.Options{
 		Packages: []laravel.Package{admin.New(admin.NewResource[Venue]("venues", "Venues").Form(venueForm))},
 		Configure: func(cfg *config.Config, _ *config.Env) {
+			cfg.Filesystems.Disks["local"] = config.LocalDisk{Root: t.TempDir()}
 			cfg.Filesystems.Disks["public"] = config.LocalDisk{Root: v.uploads, Mount: "/storage", Public: true}
 		},
 	})

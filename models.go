@@ -20,11 +20,24 @@ type User struct {
 	TwoFactorSecret        *string    `json:"-"`
 	TwoFactorRecoveryCodes *string    `json:"-"`
 	TwoFactorConfirmedAt   *time.Time `json:"two_factor_confirmed_at"`
-	CreatedAt              *time.Time `json:"created_at"`
-	UpdatedAt              *time.Time `json:"updated_at"`
+	// ParentID is the account above this one in the user hierarchy, and nil
+	// at its top.
+	ParentID *int64 `json:"parent_id"`
+	// InheritPermissions, InheritRows and LimitUsers are the account's own
+	// switches of the hierarchy. Nil takes the panel's.
+	InheritPermissions *bool      `json:"inherit_permissions"`
+	InheritRows        *bool      `json:"inherit_rows"`
+	LimitUsers         *bool      `json:"limit_users"`
+	CreatedAt          *time.Time `json:"created_at"`
+	UpdatedAt          *time.Time `json:"updated_at"`
 
 	Roles       []Role       `json:"roles,omitzero" model:"belongs_to_many,table=admin_role_users,parent_column=user_id,related_column=role_id"`
 	Permissions []Permission `json:"permissions,omitzero" model:"belongs_to_many,table=admin_user_permissions,parent_column=user_id,related_column=permission_id"`
+
+	Parent *User `json:"parent,omitzero" model:"belongs_to"`
+
+	// inherited are what the accounts below give this one.
+	inherited inherited
 }
 
 // TableName keeps the table name the PHP edition uses.
@@ -33,9 +46,12 @@ func (User) TableName() string { return "admin_users" }
 // Role groups permissions in admin_roles. The role with the slug
 // "administrator" passes every User.Can check and sees every menu item.
 type Role struct {
-	ID        int64      `json:"id"`
-	Name      string     `json:"name"`
-	Slug      string     `json:"slug"`
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	Slug string `json:"slug"`
+	// Level ranks the role in the user hierarchy. Nobody manages accounts or
+	// roles above their own level.
+	Level     int64      `json:"level"`
 	CreatedAt *time.Time `json:"created_at"`
 	UpdatedAt *time.Time `json:"updated_at"`
 

@@ -29,10 +29,15 @@ func (u *User) Can(slug string) bool {
 	return u.IsAdministrator() || slices.ContainsFunc(u.allPermissions(), func(p Permission) bool { return p.Slug == slug })
 }
 
+// allPermissions are those of the account and its roles, and those of the
+// accounts below it that the user hierarchy gives it.
 func (u *User) allPermissions() []Permission {
 	permissions := slices.Clone(u.Permissions)
 	for _, role := range u.Roles {
 		permissions = append(permissions, role.Permissions...)
+	}
+	for _, p := range u.inherited.permissions {
+		permissions = append(permissions, p.Permission)
 	}
 
 	return permissions
@@ -115,11 +120,18 @@ func (a *Admin) authorize(r *web.Request, next web.Next) *web.Response {
 	if a.mayOpen(CurrentUser(r), r.Method, r.URL.Path) {
 		return next(r)
 	}
+
+	return denied(r, "")
+}
+
+// denied is the page for an admin who may not do something. reason replaces
+// its usual text.
+func denied(r *web.Request, reason string) *web.Response {
 	if r.ExpectsJSON() {
 		return web.Abort(http.StatusForbidden)
 	}
 
-	return viewPage(r, "denied", nil).WithStatus(http.StatusForbidden)
+	return viewPage(r, "denied", reason).WithStatus(http.StatusForbidden)
 }
 
 func deref(s *string) string {

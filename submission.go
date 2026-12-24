@@ -1073,6 +1073,9 @@ func (f *Form[T]) save(ctx context.Context, item *T, in *submission, creating bo
 				return err
 			}
 		}
+		if err := own(ctx, item, creating); err != nil {
+			return err
+		}
 		// A hook may have changed what the form wrote, or other columns.
 		values := db.Values{}
 		defaulted := false
@@ -1175,9 +1178,15 @@ func syncKeys[T, K any](ctx context.Context, item *T, in submittedLinks) error {
 		}
 		keys[i] = key.Interface().(K)
 	}
-	_, err := model.Sync(ctx, item, in.links.path.relation, keys)
 
-	return err
+	return syncIDs(ctx, item, in.links.path.relation, keys)
+}
+
+// syncTexts links item to exactly the rows with the keys, which have the kind.
+func syncTexts[T any](ctx context.Context, item *T, relation string, kind fieldKind, keys []string) error {
+	in := submittedLinks{links: &links{path: relationPath{relation: relation}, key: field{Kind: kind}}, keys: keys}
+
+	return syncLinks(ctx, item, in)
 }
 
 // storedFiles returns the files of a row, for deleting them after the row.

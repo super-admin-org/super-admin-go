@@ -134,7 +134,7 @@ func treeManual(title string) Manual {
 // whether the page Extensions is there.
 func builtInManuals(extensions bool) []pageManual {
 	manuals := []pageManual{
-		{"auth/login", Manual{
+		{page: "auth/login", manual: Manual{
 			Title:   "Login",
 			English: "Log in with the account an administrator gave you. A developer makes the first account with the command admin:create-user.",
 			Bangla:  "প্রশাসকের দেওয়া অ্যাকাউন্ট দিয়ে লগইন করুন। প্রথম অ্যাকাউন্টটি ডেভেলপার admin:create-user কমান্ড দিয়ে তৈরি করেন।",
@@ -146,7 +146,7 @@ func builtInManuals(extensions bool) []pageManual {
 			},
 			Docs: "login",
 		}},
-		{"auth/two-factor/challenge", Manual{
+		{page: "auth/two-factor/challenge", manual: Manual{
 			Title:   "Two-factor code",
 			English: "Your account uses two-factor login: prove that it is you with a code.",
 			Bangla:  "আপনার অ্যাকাউন্টে টু-ফ্যাক্টর লগইন চালু: কোড দিয়ে প্রমাণ করুন যে এটি আপনি।",
@@ -157,7 +157,7 @@ func builtInManuals(extensions bool) []pageManual {
 			},
 			Docs: "login",
 		}},
-		{"dashboard", Manual{
+		{page: "dashboard", manual: Manual{
 			Title:   "Dashboard",
 			English: "The dashboard is the first page after login.",
 			Bangla:  "লগইনের পরে প্রথম পেজ হলো ড্যাশবোর্ড।",
@@ -168,7 +168,7 @@ func builtInManuals(extensions bool) []pageManual {
 			},
 			Docs: "dashboard",
 		}},
-		{"auth/setting", Manual{
+		{page: "auth/setting", manual: Manual{
 			Title:   "User setting",
 			English: "Change your own name, picture and password.",
 			Bangla:  "নিজের নাম, ছবি ও পাসওয়ার্ড বদলান।",
@@ -180,7 +180,7 @@ func builtInManuals(extensions bool) []pageManual {
 			},
 			Docs: "account",
 		}},
-		{"auth/two-factor", Manual{
+		{page: "auth/two-factor", manual: Manual{
 			Title:   "Two-factor login",
 			English: "Protect your account with a code from an authenticator app, such as Google Authenticator or Microsoft Authenticator.",
 			Bangla:  "Google Authenticator বা Microsoft Authenticator-এর মতো অ্যাপের কোড দিয়ে অ্যাকাউন্ট সুরক্ষিত করুন।",
@@ -198,7 +198,7 @@ func builtInManuals(extensions bool) []pageManual {
 			}},
 			Docs: "two-factor",
 		}},
-		{"auth/users", Manual{
+		{page: "auth/users", manual: Manual{
 			Title:   "Users",
 			English: "Users are the accounts that may log in to the panel. Their roles decide which pages they may open.",
 			Bangla:  "ইউজার হলো সেই অ্যাকাউন্টগুলো যারা প্যানেলে লগইন করতে পারে। তাদের রোল ঠিক করে তারা কোন পেজ খুলতে পারবে।",
@@ -206,11 +206,12 @@ func builtInManuals(extensions bool) []pageManual {
 				{Target: "[data-grid-create]", English: "Press New to add an account.", Bangla: "নতুন অ্যাকাউন্ট যোগ করতে New চাপুন।"},
 				stepSearch,
 				{Target: `[data-manual="row-actions"]`, English: "Edit a user to change their roles or password. Delete removes the account.", Bangla: "রোল বা পাসওয়ার্ড বদলাতে ইউজার এডিট করুন। Delete অ্যাকাউন্টটি মুছে দেয়।"},
+				{Target: `[data-manual="hierarchy"]`, English: "Administrators: open Hierarchy settings to turn on the user tree, where a user also has the permissions and rows of the users below.", Bangla: "প্রশাসকরা: ইউজার ট্রি চালু করতে Hierarchy settings খুলুন। এতে একজন ইউজার তার নিচের ইউজারদের পারমিশন ও সারিও পান।"},
 			},
 			Needs: []ManualNeed{needRoles, needPermissions},
 			Docs:  "users",
 		}},
-		{"auth/users/form", Manual{
+		{page: "auth/users/form", manual: Manual{
 			Title:   "Users: form",
 			English: "Create an account, or change one.",
 			Bangla:  "অ্যাকাউন্ট তৈরি করুন, বা কোনো অ্যাকাউন্ট বদলান।",
@@ -220,12 +221,13 @@ func builtInManuals(extensions bool) []pageManual {
 				{Target: "#password", English: "Type a password twice. When you edit, leave it empty to keep the old one.", Bangla: "পাসওয়ার্ড দুবার লিখুন। এডিট করার সময় আগেরটি রাখতে ঘর খালি রাখুন।"},
 				{Target: "#roles", English: "Tick the roles. The user may open what the roles' permissions allow.", Bangla: "রোল টিক দিন। রোলের পারমিশন যা অনুমতি দেয়, ইউজার তা-ই খুলতে পারবেন।"},
 				{Target: "#permissions", English: "Tick permissions for this user alone, besides the roles' ones.", Bangla: "রোলের পারমিশনের বাইরে শুধু এই ইউজারের জন্য পারমিশন টিক দিন।"},
+				{Target: "#parent_id", English: "Choose the user above this one. Permissions and rows flow up to the parent, never down.", Bangla: "এই ইউজারের উপরের ইউজার বেছে নিন। পারমিশন ও সারি উপরে প্যারেন্টের কাছে যায়, কখনো নিচে নয়।"},
 				stepSave,
 			},
 			Needs: []ManualNeed{needRoles, needPermissions},
 			Docs:  "users",
 		}},
-		{"auth/roles", Manual{
+		{page: "auth/roles", manual: Manual{
 			Title:   "Roles",
 			English: "A role is a named set of permissions, such as Editor. Give roles to users.",
 			Bangla:  "রোল হলো পারমিশনের একটি নামযুক্ত সেট, যেমন Editor। ইউজারদের রোল দিন।",
@@ -237,20 +239,21 @@ func builtInManuals(extensions bool) []pageManual {
 			Needs: []ManualNeed{needPermissions},
 			Docs:  "roles",
 		}},
-		{"auth/roles/form", Manual{
+		{page: "auth/roles/form", manual: Manual{
 			Title:   "Roles: form",
 			English: "Name the role and tick the permissions it gives.",
 			Bangla:  "রোলের নাম দিন এবং এটি যে পারমিশনগুলো দেবে সেগুলো টিক দিন।",
 			Steps: []ManualStep{
 				{Target: "#slug", English: "Type a short slug, such as editor.", Bangla: "একটি ছোট স্লাগ লিখুন, যেমন editor।"},
 				{Target: "#name", English: "Type the name that admins see, such as Editor.", Bangla: "অ্যাডমিনরা যে নাম দেখবেন সেটি লিখুন, যেমন Editor।"},
+				{Target: "#level", English: "Type the role's level. A higher number ranks higher: nobody changes users and roles above their own level.", Bangla: "রোলের লেভেল লিখুন। বড় সংখ্যা মানে উঁচু পদ: নিজের লেভেলের উপরের ইউজার ও রোল কেউ বদলাতে পারে না।"},
 				{Target: "#permissions", English: "Tick the permissions that the role gives.", Bangla: "রোলটি যে পারমিশনগুলো দেবে সেগুলো টিক দিন।"},
 				stepSave,
 			},
 			Needs: []ManualNeed{needPermissions},
 			Docs:  "roles",
 		}},
-		{"auth/permissions", Manual{
+		{page: "auth/permissions", manual: Manual{
 			Title:   "Permissions",
 			English: "A permission allows some HTTP methods on some paths of the panel, such as GET on /posts*. Roles and users get permissions.",
 			Bangla:  "পারমিশন প্যানেলের কিছু পাথে কিছু HTTP মেথড ব্যবহারের অনুমতি দেয়, যেমন /posts*-এ GET। রোল ও ইউজার পারমিশন পায়।",
@@ -261,7 +264,7 @@ func builtInManuals(extensions bool) []pageManual {
 			},
 			Docs: "permissions",
 		}},
-		{"auth/permissions/form", Manual{
+		{page: "auth/permissions/form", manual: Manual{
 			Title:   "Permissions: form",
 			English: "Say which pages the permission opens.",
 			Bangla:  "পারমিশনটি কোন পেজগুলো খোলার অনুমতি দেয় তা লিখুন।",
@@ -274,7 +277,7 @@ func builtInManuals(extensions bool) []pageManual {
 			},
 			Docs: "permissions",
 		}},
-		{"auth/menu", Manual{
+		{page: "auth/menu", manual: Manual{
 			Title:   "Menu",
 			English: "The menu is the sidebar on the left. Add items, put items inside others, and choose who sees them.",
 			Bangla:  "মেনু হলো বাঁয়ের সাইডবার। আইটেম যোগ করুন, এক আইটেমের ভেতরে আরেকটি রাখুন, এবং কে দেখবে তা বেছে নিন।",
@@ -291,7 +294,7 @@ func builtInManuals(extensions bool) []pageManual {
 			},
 			Docs: "menu",
 		}},
-		{"auth/menu/form", Manual{
+		{page: "auth/menu/form", manual: Manual{
 			Title:   "Menu: form",
 			English: "Change a menu item.",
 			Bangla:  "একটি মেনু আইটেম বদলান।",
@@ -308,7 +311,7 @@ func builtInManuals(extensions bool) []pageManual {
 			},
 			Docs: "menu",
 		}},
-		{"auth/logs", Manual{
+		{page: "auth/logs", manual: Manual{
 			Title:   "Operation log",
 			English: "The operation log lists what admins did in the panel: who, on which page, when, and from where.",
 			Bangla:  "অপারেশন লগে প্যানেলে অ্যাডমিনদের কাজের তালিকা থাকে: কে, কোন পেজে, কখন ও কোথা থেকে।",
@@ -325,8 +328,30 @@ func builtInManuals(extensions bool) []pageManual {
 			}},
 			Docs: "operation-log",
 		}},
-		{"auth/logs/show", showManual("Operation log")},
-		{"auth/templates", Manual{
+		{page: "auth/logs/show", manual: showManual("Operation log")},
+		{page: "auth/history", manual: Manual{
+			Title:   "Change history",
+			English: "The change history keeps the old and new values of everything admins change in the panel. Only administrators open it.",
+			Bangla:  "প্যানেলে অ্যাডমিনরা যা বদলান, তার আগের ও পরের মান চেঞ্জ হিস্ট্রিতে থাকে। শুধু প্রশাসকরা এটি খুলতে পারেন।",
+			Steps: []ManualStep{
+				{Target: `[data-sa-target="#grid-filter"]`, English: "Open Filter to find a change by the admin, the kind of change, the model, the record ID or the time.", Bangla: "কে বদলেছেন, কী ধরনের পরিবর্তন, কোন মডেল, রেকর্ড আইডি বা সময় দিয়ে খুঁজতে Filter খুলুন।"},
+				{Target: `[data-manual="row-actions"]`, English: "Press View to see the values before and after the change, and to roll it back.", Bangla: "পরিবর্তনের আগের ও পরের মান দেখতে এবং পরিবর্তনটি ফিরিয়ে নিতে View চাপুন।"},
+				stepPages,
+			},
+			Docs: "change-history",
+		}},
+		{page: "auth/history/show", manual: Manual{
+			Title:   "Change history: detail",
+			English: "This page shows one change, field by field. You can put the old values back.",
+			Bangla:  "এই পেজে একটি পরিবর্তন ঘর ধরে ধরে দেখা যায়। আপনি আগের মান ফিরিয়ে আনতে পারেন।",
+			Steps: []ManualStep{
+				{Target: `[data-manual="values"]`, English: "Compare the values before and after. A secret, such as a password, is never kept.", Bangla: "আগের ও পরের মান মিলিয়ে দেখুন। পাসওয়ার্ডের মতো গোপন তথ্য কখনো রাখা হয় না।"},
+				{Target: `[data-manual="rollback"]`, English: "Press Roll back this change to put these old values back. When something changed again later, the page asks first.", Bangla: "এই আগের মানগুলো ফিরিয়ে আনতে Roll back this change চাপুন। পরে আবার কিছু বদলে থাকলে পেজটি আগে জিজ্ঞেস করবে।"},
+				{Target: `[data-manual="rollback-all"]`, English: "Press Roll back the whole request to undo everything that was saved together, such as a deleted user with its roles.", Bangla: "একসাথে সেভ হওয়া সবকিছু ফিরিয়ে নিতে Roll back the whole request চাপুন, যেমন মুছে ফেলা ইউজার ও তার রোল।"},
+			},
+			Docs: "change-history",
+		}},
+		{page: "auth/templates", manual: Manual{
 			Title:   "Templates",
 			English: "A template is the look of the whole panel. Every admin sees the template you activate.",
 			Bangla:  "টেমপ্লেট হলো পুরো প্যানেলের চেহারা। আপনি যে টেমপ্লেট চালু করবেন, সব অ্যাডমিন সেটিই দেখবেন।",
@@ -337,7 +362,7 @@ func builtInManuals(extensions bool) []pageManual {
 			},
 			Docs: "templates",
 		}},
-		{"auth/panel", Manual{
+		{page: "auth/panel", manual: Manual{
 			Title:   "Panel settings",
 			English: "Settings for the whole panel and every admin.",
 			Bangla:  "পুরো প্যানেল ও সব অ্যাডমিনের জন্য সেটিংস।",
@@ -347,6 +372,8 @@ func builtInManuals(extensions bool) []pageManual {
 				{Target: "#operation_log", English: "Choose what the operation log keeps.", Bangla: "অপারেশন লগ কী রাখবে বেছে নিন।"},
 				{Target: "#manual", English: "Show or hide these user manuals.", Bangla: "এই ইউজার ম্যানুয়ালগুলো দেখান বা লুকান।"},
 				{Target: "#manual_language", English: "Choose the language of the manuals: English, Bangla, or both.", Bangla: "ম্যানুয়ালের ভাষা বেছে নিন: ইংরেজি, বাংলা, বা দুটোই।"},
+				{Target: "#manual_super_admin", English: "Show or hide the manuals of the panel's own pages.", Bangla: "প্যানেলের নিজস্ব পেজগুলোর ম্যানুয়াল দেখান বা লুকান।"},
+				{Target: "#manual_project", English: "Show or hide the manuals of the application's pages.", Bangla: "অ্যাপ্লিকেশনের পেজগুলোর ম্যানুয়াল দেখান বা লুকান।"},
 				{Target: "#manual_hidden", English: "Tick the pages that show no manual.", Bangla: "যে পেজগুলোতে ম্যানুয়াল দেখাবে না সেগুলো টিক দিন।"},
 				stepSave,
 			},
@@ -354,7 +381,7 @@ func builtInManuals(extensions bool) []pageManual {
 		}},
 	}
 	if extensions {
-		manuals = append(manuals, pageManual{"auth/extensions", Manual{
+		manuals = append(manuals, pageManual{page: "auth/extensions", manual: Manual{
 			Title:   "Extensions",
 			English: "Extensions add pages to the panel. A developer installs them in the application; here you add their menu items and permissions.",
 			Bangla:  "এক্সটেনশন প্যানেলে নতুন পেজ যোগ করে। ডেভেলপার এগুলো অ্যাপ্লিকেশনে ইনস্টল করেন; এখানে আপনি এদের মেনু আইটেম ও পারমিশন যোগ করেন।",

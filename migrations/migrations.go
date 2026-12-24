@@ -5,6 +5,7 @@ package migrations
 
 import (
 	"context"
+	"slices"
 
 	"go.laravel.com/db"
 	"go.laravel.com/schema"
@@ -16,6 +17,8 @@ var All = []db.Migration{
 	{Name: "2026_11_19_000000_create_admin_settings_table", Run: createSettingsTable},
 	{Name: "2026_11_20_000000_add_two_factor_columns_to_admin_users_table", Run: addTwoFactorColumns},
 	{Name: "2026_12_21_000000_add_is_visible_column_to_admin_menu_table", Run: addMenuVisibility},
+	{Name: "2026_12_23_000000_create_admin_change_history_table", Run: createHistoryTable},
+	{Name: "2026_12_23_000001_add_hierarchy_to_admin_tables", Run: addHierarchy},
 }
 
 func createIfMissing(ctx context.Context, table string, define func(table *schema.Blueprint)) error {
@@ -105,6 +108,77 @@ func createSettingsTable(ctx context.Context) error {
 		table.Text("value").Nullable()
 		table.Timestamps()
 	})
+}
+
+func createHistoryTable(ctx context.Context) error {
+	return createIfMissing(ctx, "admin_change_history", func(table *schema.Blueprint) {
+		table.BigIncrements("id")
+		table.String("batch").Length(36).Index()
+		table.BigInteger("user_id").Nullable().Index()
+		table.String("user_name").Nullable()
+		table.String("ip").Length(45).Nullable()
+		table.String("path").Nullable()
+		table.String("action").Length(20)
+		table.String("subject_type").Length(190)
+		table.String("subject_id").Length(190).Nullable()
+		table.String("relation").Length(100).Nullable()
+		table.LongText("old_values").Nullable()
+		table.LongText("new_values").Nullable()
+		table.BigInteger("rollback_of").Nullable()
+		table.Timestamp("rolled_back_at").Nullable()
+		table.Timestamp("created_at").Nullable().Index()
+		table.Index("subject_type", "subject_id")
+	})
+}
+
+// addHierarchy gives the accounts a parent and the roles a level. It places
+// the accounts that exist below the first one, as the PHP edition does.
+func addHierarchy(ctx context.Context) error {
+	exists, err := schema.HasColumn(ctx, "admin_roles", "level")
+	if err != nil {
+		return err
+	}
+	if !exists {
+		if err := schema.Alter(ctx, "admin_roles", func(table *schema.Blueprint) { table.Integer("level").Default(0) }); err != nil {
+			return err
+		}
+	}
+	for _, column := range []string{"inherit_permissions", "inherit_rows", "limit_users"} {
+		exists, err := schema.HasColumn(ctx, "admin_users", column)
+		if err != nil {
+			return err
+		}
+		if exists {
+			continue
+		}
+		if err := schema.Alter(ctx, "admin_users", func(table *schema.Blueprint) { table.Boolean(column).Nullable() }); err != nil {
+			return err
+		}
+	}
+	if exists, err = schema.HasColumn(ctx, "admin_users", "parent_id"); err != nil || exists {
+		return err
+	}
+	if err := schema.Alter(ctx, "admin_users", func(table *schema.Blueprint) { table.BigInteger("parent_id").Nullable().Index() }); err != nil {
+		return err
+	}
+
+	// The root is account 1, or the first administrator when it isn't one.
+	administrators, err := db.Table("admin_role_users").
+		Join("admin_roles", "admin_roles.id", "=", "admin_role_users.role_id").
+		Join("admin_users", "admin_users.id", "=", "admin_role_users.user_id").
+		Where("admin_roles.slug", "=", "administrator").
+		OrderBy("admin_users.id").
+		Pluck[int64](ctx, "admin_users.id")
+	if err != nil || len(administrators) == 0 {
+		return err
+	}
+	root := administrators[0]
+	if slices.Contains(administrators, 1) {
+		root = 1
+	}
+	_, err = db.Table("admin_users").Where("id", "<>", root).Update(ctx, db.Values{"parent_id": root})
+
+	return err
 }
 
 func addMenuVisibility(ctx context.Context) error {

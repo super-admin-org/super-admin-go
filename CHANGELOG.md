@@ -2,6 +2,38 @@
 
 This package follows [semantic versioning](https://semver.org). While it is at `0.x`, a minor version may change the API, and this file lists every such change under **Breaking**.
 
+## 0.5.0 (2026-12-24)
+
+The features of the PHP edition's 2.2.0 and 2.2.1. After the update:
+
+1. Run the application's `migrate` command. It adds the change history table and the columns of the user hierarchy, and the panel doesn't open without them.
+2. Run `admin:menu` to add the page Change history to the menu.
+3. Run `admin:redact-log` once. It masks the secrets that older versions kept in the operation log.
+
+### User hierarchy
+
+- Admin accounts form a tree, and permissions and list rows flow up it: an admin also has the permissions of the users below them, and sees their rows. The Administrator role never flows up.
+- Roles have a level. While the hierarchy is on, nobody but an administrator changes a user, or gives a role, above their own level, gives a permission they don't have, or manages users who aren't below them.
+- `ResourceOf.OwnedBy` names the field with the admin who owns a row. Lists, exports, forms, detail pages, deletes and actions then reach only the rows of the admin and of the users below them. `Owned` applies the same limit to your own queries.
+- Administrators find the switches and the tree above Admin > Users, and the command `admin:hierarchy` changes them. Each user can have values of their own. A new panel starts with the hierarchy on. A panel that has accounts keeps it off until you turn it on.
+
+### Change history
+
+- Admin > Change history keeps the old and new values of what admins create, change and delete in the panel, the links of a row, and the uploads they delete. Only administrators open it.
+- One change, or everything of the same request, can be rolled back. The page asks before a rollback overwrites newer values, and a rollback can be rolled back too. Deleted uploads wait in the private disk `local`, in the folder `admin-trash`.
+- The models of the resources are kept without configuration. `ResourceOf.Untracked` leaves one out, and `Admin.Track` adds a model that has no resource. `ADMIN_HISTORY=off` stops recording.
+- `admin:history` shows how much is kept, and `admin:history --prune=90` deletes what is older than 90 days.
+
+### Secrets
+
+- The operation log and the history mask secrets by name at any depth, in JSON texts and in pairs of a name and a value too. `ADMIN_SENSITIVE_FIELDS` adds names. The mask is `*****-filtered-out-*****`, as in the PHP edition; it was `*****`.
+- A secret that was typed into a form no longer stays in the session when the form has an error.
+
+### User manuals
+
+- The panel's own pages and the application's pages have a switch each, in Admin > Panel settings, in `ADMIN_MANUAL_SUPER_ADMIN` and `ADMIN_MANUAL_PROJECT`, and in the command `admin:manual`.
+- **Breaking:** the manuals of the application's pages are hidden by default. `ADMIN_MANUAL_PROJECT=show` or `admin:manual --project=show` brings them back.
+
 ## 0.4.0 (2026-12-21)
 
 Run the application's `migrate` command after the update: the menu table gets the column `is_visible`, and the panel doesn't open without it.

@@ -232,7 +232,7 @@ type listing[T any] struct {
 }
 
 func (g *Grid[T]) listing(r *web.Request) (*listing[T], error) {
-	l := &listing[T]{grid: g, params: params{Values: r.URL.Query()}, query: model.Query[T]().With(g.relation...)}
+	l := &listing[T]{grid: g, params: params{Values: r.URL.Query()}, query: Owned(r, model.Query[T]()).With(g.relation...)}
 	if g.query != nil {
 		l.query = l.query.Scope(g.query)
 	}
@@ -356,6 +356,9 @@ type gridPage struct {
 	// ReadOnly is whether there are no pages to create and edit rows.
 	ReadOnly bool
 
+	// Above is shown above the list, such as the settings of the hierarchy.
+	Above template.HTML
+
 	// Tools holds the search, filter, and export controls. It is nil for the
 	// panel's own tables, which have none.
 	Tools *gridTools
@@ -405,8 +408,8 @@ type gridHeader struct {
 type gridRow struct {
 	ID    any
 	Cells []gridCell
-	// Locked hides the delete button.
-	Locked bool
+	// Locked hides the delete button, and NoEdit the edit button.
+	Locked, NoEdit bool
 }
 
 // ShowFilters reports whether the list has a filter that the panel shows.
@@ -552,12 +555,15 @@ func (res *ResourceOf[T]) index(r *web.Request) *web.Response {
 		FixHeader: g.fixHeader, FixHead: g.fixHead, FixTail: g.fixTail, DoubleClick: g.doubleClick, HotKeys: g.hotKeys,
 	}
 	for _, item := range page.Items() {
-		data.Rows = append(data.Rows, gridRow{ID: idOf(item), Cells: g.row(r, item, list.columns)})
+		data.Rows = append(data.Rows, gridRow{ID: idOf(item), Cells: g.row(r, item, list.columns), Locked: res.keepRows})
 	}
 	if data.Totals, err = list.totals(r); err != nil {
 		return web.Fail(err)
 	}
 	data.Header, data.Footer = list.around(r)
+	if res.keepRows {
+		data.Tools.Selectable = false
+	}
 	data.BatchEdit = g.batchEdit
 	data.Sortable = list.dragging()
 	if data.QuickCreate, err = g.quickFields(r); err != nil {
@@ -587,7 +593,7 @@ func (res *ResourceOf[T]) destroySelected(r *web.Request) *web.Response {
 		return web.Invalid("ids", "Select the rows to delete.")
 	}
 
-	items, err := whereAny(model.Query[T](), res.grid.idColumn, ids).Get(r)
+	items, err := whereAny(Owned(r, model.Query[T]()), res.grid.idColumn, ids).Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -628,7 +634,7 @@ func (res *ResourceOf[T]) saveRowOrder(r *web.Request) *web.Response {
 
 	f := res.grid.sortable
 	err = db.Transaction(r, func(ctx context.Context) error {
-		items, err := whereAny(model.Query[T](), res.grid.idColumn, ids).Get(ctx)
+		items, err := whereAny(Owned(ctx, model.Query[T]()), res.grid.idColumn, ids).Get(ctx)
 		if err != nil {
 			return err
 		}

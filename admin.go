@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io/fs"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -26,7 +27,7 @@ import (
 )
 
 // Version is the package version shown in the panel.
-const Version = "0.4.0"
+const Version = "0.5.0"
 
 //go:embed views
 var views embed.FS
@@ -67,6 +68,30 @@ type Config struct {
 	// "bangla", or "both" (ADMIN_MANUAL_LANGUAGE, default "english"). The
 	// panel's settings can change it.
 	ManualLanguage string
+	// ManualSuperAdmin and ManualProject are whether the panel's own pages and
+	// the application's show their manual: "show" or "hide"
+	// (ADMIN_MANUAL_SUPER_ADMIN, default "show", and ADMIN_MANUAL_PROJECT,
+	// default "hide"). The panel's settings can change them.
+	ManualSuperAdmin, ManualProject string
+	// Hierarchy holds the switches of the user hierarchy: enable, permissions,
+	// rows and users (ADMIN_HIERARCHY, default "off", and
+	// ADMIN_HIERARCHY_PERMISSIONS, ADMIN_HIERARCHY_ROWS and
+	// ADMIN_HIERARCHY_USERS, default "on"). The Users page can change them.
+	Hierarchy map[string]bool
+	// HierarchyRoot is the ID of the account at the top of the hierarchy
+	// (ADMIN_HIERARCHY_ROOT, default 1).
+	HierarchyRoot int64
+	// History is whether the panel keeps the changes that admins make
+	// (ADMIN_HISTORY, default "on").
+	History bool
+	// TrashDisk is the private storage disk that deleted uploads move to, so
+	// that a rollback can put them back (ADMIN_HISTORY_TRASH_DISK, default
+	// "local"). It is empty when the application has no such disk.
+	TrashDisk string
+	// SensitiveFields are more names of inputs and columns that the operation
+	// log and the change history mask (ADMIN_SENSITIVE_FIELDS, separated by
+	// commas).
+	SensitiveFields []string
 
 	// slugs are the slugs of the resources by model, for links between them.
 	slugs map[reflect.Type]string
@@ -92,7 +117,14 @@ type Admin struct {
 	extensions []Extension
 	installed  []*Registrar
 	log        *ResourceOf[OperationLog]
-	// secrets are the inputs that the operation log leaves out.
+	changes    *ResourceOf[ChangeRecord]
+	// owners are the owner columns of the models with OwnedBy.
+	owners map[reflect.Type]*field
+	// tracked are the models whose changes the history keeps, by table, and
+	// extraTracked those that Track got.
+	tracked      map[string]Tracked
+	extraTracked []Tracked
+	// secrets are the inputs that the logs mask.
 	secrets map[string]bool
 	// basePath is the application's folder, where the generators write.
 	basePath string
@@ -169,6 +201,15 @@ func (a *Admin) Register(app *laravel.Registrar) error {
 	if a.cfg.ManualLanguage, err = manualLanguageChoice.lookup("ADMIN_MANUAL_LANGUAGE", lookup(env, "ADMIN_MANUAL_LANGUAGE", "english")); err != nil {
 		return err
 	}
+	if a.cfg.ManualSuperAdmin, err = manualSuperAdminChoice.lookup("ADMIN_MANUAL_SUPER_ADMIN", lookup(env, "ADMIN_MANUAL_SUPER_ADMIN", "show")); err != nil {
+		return err
+	}
+	if a.cfg.ManualProject, err = manualProjectChoice.lookup("ADMIN_MANUAL_PROJECT", lookup(env, "ADMIN_MANUAL_PROJECT", "hide")); err != nil {
+		return err
+	}
+	if err := a.configureTracking(env); err != nil {
+		return err
+	}
 	if err := a.checkManuals(); err != nil {
 		return err
 	}
@@ -188,6 +229,11 @@ func (a *Admin) Register(app *laravel.Registrar) error {
 		return fmt.Errorf("super admin: %w", err)
 	}
 	a.secrets = map[string]bool{}
+	for _, name := range a.cfg.SensitiveFields {
+		a.secrets[name] = true
+	}
+	a.owners = map[reflect.Type]*field{}
+	passwords := slices.Clone(a.cfg.SensitiveFields)
 	seen := map[string]bool{}
 	for _, res := range a.allResources() {
 		if err := res.check(a.cfg); err != nil {
@@ -198,6 +244,12 @@ func (a *Admin) Register(app *laravel.Registrar) error {
 				a.secrets[strings.ToLower(name)] = true
 			}
 		}
+		if res, ok := res.(interface{ passwordInputs() []string }); ok {
+			passwords = append(passwords, res.passwordInputs()...)
+		}
+		if err := a.collectOwner(res); err != nil {
+			return fmt.Errorf("super admin: %w", err)
+		}
 		if seen[res.Slug()] {
 			return fmt.Errorf("super admin: two resources or pages use the slug %q", res.Slug())
 		}
@@ -205,6 +257,15 @@ func (a *Admin) Register(app *laravel.Registrar) error {
 	}
 
 	a.collectManuals()
+	a.changes = a.changeHistory()
+	if err := a.changes.check(a.cfg); err != nil {
+		return fmt.Errorf("super admin: %w", err)
+	}
+	if a.cfg.History {
+		app.Listeners(a.trackAll()...)
+	}
+	// A password that a form sends back after a mistake isn't kept.
+	app.Errors(web.Errors{DontFlash: passwords})
 
 	viewFiles, err := fs.Sub(views, "views")
 	if err != nil {
@@ -254,12 +315,14 @@ func (a *Admin) routes(route *routing.Router, cfg *config.Config) {
 				route.Get("/auth/setting", a.showSetting).Name("setting")
 				route.Put("/auth/setting", a.saveSetting).Name("setting.update")
 				a.users().routes(route)
+				route.Put("/auth/users/hierarchy", a.saveHierarchy).Name("auth.users.hierarchy")
 				a.roles().routes(route)
 				a.permissions().routes(route)
 				a.menus().routes(route)
 				route.Put("/auth/menu", a.saveMenuOrder).Name("auth.menu.order")
 				route.Put("/auth/menu/{id}/visibility", a.saveMenuVisibility).Name("auth.menu.visibility")
 				a.logRoutes(route)
+				a.historyRoutes(route)
 				route.Get("/auth/templates", a.showTemplates).Name("auth.templates.index")
 				route.Put("/auth/templates", a.saveTemplate).Name("auth.templates.update")
 				route.Delete("/auth/templates", a.resetTemplate).Name("auth.templates.destroy")
@@ -283,6 +346,9 @@ func (a *Admin) routes(route *routing.Router, cfg *config.Config) {
 // doesn't exist. The disks aren't known before the routes.
 func (a *Admin) checkDisks(cfg *config.Config) {
 	disks := map[string]string{a.cfg.UploadDisk: "ADMIN_UPLOAD_DISK"}
+	if a.cfg.History && disks[a.cfg.TrashDisk] == "" {
+		disks[a.cfg.TrashDisk] = "ADMIN_HISTORY_TRASH_DISK"
+	}
 	for _, res := range a.allResources() {
 		for _, disk := range res.disks() {
 			if disks[disk] == "" {
@@ -292,9 +358,73 @@ func (a *Admin) checkDisks(cfg *config.Config) {
 	}
 	for disk, user := range disks {
 		if _, ok := cfg.Filesystems.Disks[disk]; !ok {
+			if user == "ADMIN_HISTORY_TRASH_DISK" && disk == defaultTrashDisk {
+				// Without the usual private disk, deleted uploads are gone.
+				a.cfg.TrashDisk = ""
+
+				continue
+			}
 			panic(fmt.Sprintf("super admin: %s uses the storage disk %q, which the application doesn't have", user, disk))
 		}
 	}
+}
+
+// defaultTrashDisk is the private disk that a new application has, and
+// trashDirectory the PHP edition's folder on it.
+const (
+	defaultTrashDisk = "local"
+	trashDirectory   = "admin-trash"
+)
+
+// configureTracking reads the settings of the hierarchy, the history, and the
+// secrets.
+func (a *Admin) configureTracking(env *config.Env) error {
+	onOff := func(name, fallback string) (bool, error) {
+		value := lookup(env, name, fallback)
+		on, ok := parseSwitch(value)
+		if !ok {
+			return false, fmt.Errorf("super admin: %s is on or off, not %q", name, value)
+		}
+
+		return on, nil
+	}
+	var err error
+	a.cfg.Hierarchy = map[string]bool{}
+	for _, s := range hierarchySwitches {
+		fallback := "on"
+		if s.name == "enable" {
+			fallback = "off"
+		}
+		if a.cfg.Hierarchy[s.name], err = onOff(s.env, fallback); err != nil {
+			return err
+		}
+	}
+	root := lookup(env, "ADMIN_HIERARCHY_ROOT", "1")
+	if a.cfg.HierarchyRoot, err = strconv.ParseInt(root, 10, 64); err != nil {
+		return fmt.Errorf("super admin: ADMIN_HIERARCHY_ROOT is the ID of an admin account, not %q", root)
+	}
+	if a.cfg.History, err = onOff("ADMIN_HISTORY", "on"); err != nil {
+		return err
+	}
+	a.cfg.TrashDisk = lookup(env, "ADMIN_HISTORY_TRASH_DISK", defaultTrashDisk)
+	a.cfg.SensitiveFields = sensitiveFields(lookup(env, "ADMIN_SENSITIVE_FIELDS", ""))
+
+	return nil
+}
+
+// collectOwner adds the owner column of a resource's model.
+func (a *Admin) collectOwner(res Resource) error {
+	owned, ok := res.(ownedResource)
+	if !ok || owned.owner() == nil {
+		return nil
+	}
+	t, f := owned.model(), owned.owner()
+	if known := a.owners[t]; known != nil && known.Column != f.Column {
+		return fmt.Errorf("resource %q: %s is OwnedBy %q in another resource", res.Slug(), t, known.Name)
+	}
+	a.owners[t] = f
+
+	return nil
 }
 
 func lookup(env *config.Env, name, fallback string) string {
