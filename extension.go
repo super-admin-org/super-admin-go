@@ -50,6 +50,7 @@ type Registrar struct {
 	title       string
 	description string
 	app         *laravel.Registrar
+	panel       *Admin
 
 	resources   []Resource
 	menu        []menuEntry
@@ -72,6 +73,12 @@ func (a *Admin) Extend(extensions ...Extension) *Admin {
 // App returns the framework's registrar, for what isn't part of the panel:
 // commands, listeners, scheduled tasks, migrations, and the configuration.
 func (e *Registrar) App() *laravel.Registrar { return e.app }
+
+// Secret reports whether an input, a column or a setting with the name holds a
+// secret, which the operation log and the change history mask: one whose name
+// says so, such as mail.password, or one of ADMIN_SENSITIVE_FIELDS. Call it
+// while the panel handles a request, not in Register.
+func (e *Registrar) Secret(name string) bool { return e.panel.secretInput(name) }
 
 // Describe sets the title and the description on the page Admin > Extensions.
 func (e *Registrar) Describe(title, description string) {
@@ -204,7 +211,7 @@ func (a *Admin) registerExtensions(app *laravel.Registrar) error {
 	a.installed = nil
 	permissions := map[string]bool{}
 	for _, extension := range a.extensions {
-		e := &Registrar{name: extension.Name(), app: app}
+		e := &Registrar{name: extension.Name(), app: app, panel: a}
 		if !templateName.MatchString(e.name) {
 			return fmt.Errorf("extension %q: the name has lowercase letters, digits, and dashes, such as log-viewer", e.name)
 		}
@@ -332,11 +339,15 @@ func (a *Admin) extensionAssets(ctx context.Context, files func(e *Registrar) []
 	return urls
 }
 
-// menuItems returns every menu item of the extension.
+// menuItems returns every menu item of the extension. An item that Menu added
+// for a resource's page takes the place of the resource's own.
 func (e *Registrar) menuItems() []menuEntry {
 	items := slices.Clone(e.menu)
 	for _, res := range e.resources {
-		items = append(items, menuEntry{Menu: menuItem(res)})
+		item := menuItem(res)
+		if !slices.ContainsFunc(e.menu, func(own menuEntry) bool { return menuPath(own.Menu) == menuPath(item) }) {
+			items = append(items, menuEntry{Menu: item})
+		}
 	}
 
 	return items

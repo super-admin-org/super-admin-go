@@ -135,7 +135,13 @@ func (t trackedModel[T]) listeners() []laravel.Listener {
 				return nil
 			}
 
-			return record(ctx, t, changeUpdated, idText(e.Model), before, after)
+			// The whole row, before and after: its name may say that its value is
+			// a secret.
+			now := t.columns(e.Model)
+			old := maps.Clone(now)
+			maps.Copy(old, before)
+
+			return record(ctx, t, changeUpdated, idText(e.Model), before, after, old, now)
 		}),
 		laravel.ListenAtDispatch(func(ctx context.Context, e model.Deleted[T]) error {
 			return record(ctx, t, changeDeleted, idText(e.Model), t.columns(e.Model), nil)
@@ -535,16 +541,19 @@ func syncIDs[T, K any](ctx context.Context, item *T, relation string, ids []K) e
 type rollbackKey struct{}
 
 // record writes a change of a row to the history, when a request of the panel
-// makes it.
-func record(ctx context.Context, t Tracked, action, id string, before, after map[string]json.RawMessage) error {
+// makes it. rows are the whole rows when before and after hold only what
+// changed.
+func record(ctx context.Context, t Tracked, action, id string, before, after map[string]json.RawMessage, rows ...map[string]json.RawMessage) error {
 	p := recording(ctx)
 	if p == nil || p.admin.tracked[t.table()] == nil {
 		return nil
 	}
 
+	named := slices.ContainsFunc(append(rows, before, after), p.admin.namesSecret)
+
 	return write(ctx, p, ChangeRecord{
 		Action: action, SubjectType: t.table(), SubjectID: ptr(shorten(id, 190)),
-		OldValues: p.admin.keptValues(t, before), NewValues: p.admin.keptValues(t, after),
+		OldValues: p.admin.keptValues(t, before, named), NewValues: p.admin.keptValues(t, after, named),
 	})
 }
 
@@ -591,8 +600,22 @@ func write(ctx context.Context, p *panel, change ChangeRecord) error {
 	return model.Create(ctx, &change)
 }
 
-// keptValues are the values as the history keeps them, without secrets.
-func (a *Admin) keptValues(t Tracked, values map[string]json.RawMessage) *string {
+// namesSecret reports whether a row is a pair whose name says that its value is
+// a secret, such as the name mail.password.
+func (a *Admin) namesSecret(row map[string]json.RawMessage) bool {
+	for _, column := range []string{"name", "key", "slug"} {
+		var named string
+		if json.Unmarshal(row[column], &named) == nil && a.secretInput(named) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// keptValues are the values as the history keeps them, without secrets. named
+// is whether the row's name says that its value is one.
+func (a *Admin) keptValues(t Tracked, values map[string]json.RawMessage, named bool) *string {
 	if values == nil {
 		return nil
 	}
@@ -602,7 +625,7 @@ func (a *Admin) keptValues(t Tracked, values map[string]json.RawMessage) *string
 		if err != nil {
 			value = filteredOut
 		}
-		if t.secret(column) && value != nil && value != "" {
+		if (t.secret(column) || named && column == "value") && value != nil && value != "" {
 			value = filteredOut
 		}
 		kept[column] = a.redact(column, value, false)

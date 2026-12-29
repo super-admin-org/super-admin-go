@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/web"
 
 	admin "github.com/super-admin-org/super-admin-go"
+	"github.com/super-admin-org/super-admin-go/extensions/appconfig"
 	"github.com/super-admin-org/super-admin-go/extensions/helpers"
 	"github.com/super-admin-org/super-admin-go/extensions/logviewer"
 	"github.com/super-admin-org/super-admin-go/extensions/scheduling"
@@ -87,7 +88,7 @@ func options() laravel.Options {
 						admin.HTML(`<a href="https://super-admin.org/go/" class="glass-btn glass-btn-secondary text-sm"><i class="icon-book"></i> Docs</a>`),
 					}}, nil
 				}).
-				Extend(logviewer.New(), scheduling.New().AllowRun(), helpers.New()).
+				Extend(logviewer.New(), scheduling.New().AllowRun(), helpers.New(), appconfig.New()).
 				Manual("announcement", announcementManual),
 		},
 		Migrations: []db.Migration{

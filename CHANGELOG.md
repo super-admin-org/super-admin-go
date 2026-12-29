@@ -2,6 +2,13 @@
 
 This package follows [semantic versioning](https://semver.org). While it is at `0.x`, a minor version may change the API, and this file lists every such change under **Breaking**.
 
+## 0.6.0 (2026-12-29)
+
+- New extension `extensions/appconfig`: the page Config keeps settings of the application, which admins change in the panel and the code reads with `appconfig.Get(ctx, "site.title", "My site")`. Install it with `Extend(appconfig.New())`, then run `migrate` and `admin:import`. A value whose name looks like a secret, such as `mail.password`, shows only in the form. Lists, detail pages, exports, the operation log and the change history mask it.
+- The change history masks a value whose row is named like a secret, such as a row with the name `mail.password` and a column `value`. It kept those values as they were. Entries that exist don't change: `admin:history --prune=<days>` deletes the ones that are older.
+- `Column.Copyable` takes a function, for a button that copies another text than the value.
+- `Registrar.Secret` tells an extension whether a name is one of a secret.
+
 ## 0.5.0 (2026-12-24)
 
 The features of the PHP edition's 2.2.0 and 2.2.1. After the update:

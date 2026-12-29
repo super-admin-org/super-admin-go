@@ -49,8 +49,10 @@ type Column[T any] struct {
 
 	prefix, suffix string
 	copyable       bool
-	download       bool
-	secret         bool
+	// copies is the text that the copy button copies, or nil for the value.
+	copies   func(item T) string
+	download bool
+	secret   bool
 	// progress is the value of a full bar, or 0 without a bar.
 	progress float64
 	carousel bool
@@ -267,9 +269,13 @@ func (c *Column[T]) Display(show func(item T) any) *Column[T] {
 	return c
 }
 
-// Copyable adds a button that copies the value.
-func (c *Column[T]) Copyable() *Column[T] {
+// Copyable adds a button that copies the value, or the text that the function
+// returns for the row.
+func (c *Column[T]) Copyable(text ...func(item T) string) *Column[T] {
 	c.copyable = true
+	if len(text) > 0 {
+		c.copies = text[0]
+	}
 
 	return c
 }
@@ -535,6 +541,9 @@ func (c *Column[T]) cell(ctx context.Context, item T) gridCell {
 		cell.Prefix, cell.Suffix = c.prefix, c.suffix
 		if c.copyable && cell.Plain() {
 			cell.Copy = cmp.Or(cell.full, cell.Text)
+			if c.copies != nil {
+				cell.Copy = c.copies(item)
+			}
 		}
 		cell.Secret = c.secret && cell.Plain()
 	}
